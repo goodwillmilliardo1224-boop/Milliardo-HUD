@@ -30,16 +30,18 @@ a,button,input,textarea,select,summary { -webkit-tap-highlight-color:transparent
 }
 .skip-link:focus { position:fixed; z-index:9; top:10px; left:10px; padding:10px; background:#234674; border-radius:10px }
 .glass {
-  border:1px solid var(--edge); box-shadow:var(--shadow);
-  background:linear-gradient(154deg,#303338 0%,#202226 47%,#181a1f 100%);
-  border-radius:24px;
+  position:relative;
+  border:1px solid rgba(233,245,255,.32);
+  border-radius:28px;
+  background:rgba(14,18,27,.59);
+  box-shadow:0 15px 38px #0008,inset 0 1px 1px #fff6,inset 0 -1px 1px #8bbdff39;
 }
-@supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
-  .glass {
-    background:linear-gradient(152deg,rgba(251,254,255,.22),rgba(230,241,255,.08) 45%,rgba(199,224,255,.06) 77%,rgba(240,251,255,.13)),rgba(0,0,0,.34);
-    -webkit-backdrop-filter:blur(13px) saturate(125%);
-    backdrop-filter:blur(13px) saturate(125%);
-    box-shadow:0 16px 38px #0009, inset 0 1px 1px #fbfdff58, inset 1px 0 1px #e7f6ff1c, inset 0 -1px 1px #c7e2ff2a;
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass, .chrome-button.lens {
+    /* Leave the middle transparent: only the rim should bend the backdrop. */
+    background:linear-gradient(155deg,#e6f4ff13 0%,#d8ebff04 36%,#d8ebff02 67%,#d1eaff12 100%),rgba(4,8,15,.09);
+    -webkit-backdrop-filter:blur(.45px) saturate(1.15);
+    backdrop-filter:blur(.45px) saturate(1.15);
   }
 }
 .studio-nav {
@@ -67,8 +69,8 @@ a,button,input,textarea,select,summary { -webkit-tap-highlight-color:transparent
 }
 .hero::before {
   content:""; pointer-events:none; position:absolute; inset:0;
-  background:radial-gradient(ellipse 70% 130% at 10% 0%,rgba(235,246,255,.20),transparent 72%),
-             radial-gradient(ellipse 55% 130% at 103% 80%,rgba(182,229,237,.13),transparent 74%);
+  background:radial-gradient(ellipse 70% 130% at 10% 0%,rgba(235,246,255,.11),transparent 72%),
+             radial-gradient(ellipse 55% 130% at 103% 80%,rgba(182,229,237,.06),transparent 74%);
 }
 .hero>* { position:relative; min-width:0 }
 h1 { font-weight:790; letter-spacing:-.065em; line-height:1.02; font-size:clamp(2.35rem,6.0vw,4.3rem); overflow-wrap:anywhere }
@@ -127,7 +129,7 @@ h3 { line-height:1.22; letter-spacing:-.035em; overflow-wrap:anywhere }
 .full { grid-column:1/-1 }
 label:not(.search) { display:grid; gap:6px; font-size:.87rem; font-weight:670; min-width:0 }
 input:not([type=checkbox]),textarea,select {
-  width:100%; min-width:0; min-height:46px; color:var(--ink); background:#070a10a8; border:1px solid #d0e4ff43;
+  width:100%; min-width:0; min-height:46px; color:var(--ink); background:#05080d7a; border:1px solid #d0e4ff43;
   border-radius:13px; padding:9px 12px; box-shadow:inset 0 1px 2px #030b1b77; font-size:16px;
 }
 input::placeholder,textarea::placeholder { color:var(--quiet); opacity:1 }
@@ -219,19 +221,26 @@ input[type=checkbox] { width:20px; height:20px; accent-color:#a6d6ff }
 .studio-toolbar { display:flex; min-height:46px; align-items:center; gap:10px; padding:0 0 14px; color:var(--muted); font-size:.86rem }
 .studio-toolbar strong { color:var(--ink) }
 .toolbar-breadcrumb { margin:0 4px; color:#a7cafc }
-.chrome-button { width:46px; min-height:46px; padding:0; background:linear-gradient(152deg,#f6faff37,#c9e7ff15 70%,#f0fffe37); border-radius:50%; border-color:#e8f7ff64 }
+.chrome-button { width:46px; min-height:46px; padding:0; background:linear-gradient(152deg,#f6faff24,#c9e7ff05 70%,#f0fffe1c); border-radius:50%; border-color:#e8f7ff64 }
 .chrome-button:active,.sidebar-link:active { transform:scale(.96) }
 .lens { position:relative; border-color:#e7f6ff72; box-shadow:0 15px 38px #000b,inset 0 1px 1px #ffffff9e,inset 1px 0 2px #dff4ff3e,inset 0 -1px 2px #aad2ff67 }
 .studio-sidebar.lens { position:sticky }
-.lens::after {
-  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; border:1px solid #e6faff39;
-  background:radial-gradient(ellipse 72% 50% at var(--spark-x,5%) var(--spark-y,0%),#e8f7ff24,transparent 73%);
-  box-shadow:inset 0 -1px 2px #d2f0ff37;
+.glass::after,.lens::after {
+  content:""; pointer-events:none; position:absolute; inset:0; border-radius:inherit;
+  border:1px solid transparent;
+  border-top-color:#f6fbff55; border-left-color:#dcf4ff28; border-bottom-color:#a3d9ff54;
+  background:
+    radial-gradient(ellipse 70% 42% at var(--spark-x,19%) var(--spark-y,0%),#f4fbff24,transparent 72%),
+    radial-gradient(ellipse 68% 30% at 91% 103%,#63a6ff18,transparent 76%);
+  box-shadow:inset 0 1px 1px #fff5,inset 0 -2px 2px #addbff29;
 }
-@supports (backdrop-filter:blur(8px)) or (-webkit-backdrop-filter:blur(8px)) {
-  .lens { -webkit-backdrop-filter:blur(9px) saturate(1.24); backdrop-filter:blur(9px) saturate(1.24) }
-  .studio-sidebar.lens { background:linear-gradient(150deg,#f3f9ff26,#d5e9ff0e 42%,#c3d6f013 76%,#effdff21),#0006 }
-  .studio-refraction .studio-sidebar.lens { backdrop-filter:url("#studio-lens") blur(5px) saturate(1.2) }
+.studio-sidebar.lens { background-color:#050a1222; }
+.studio-refraction .glass[data-optical],.studio-refraction .lens[data-optical] {
+  backdrop-filter:var(--studio-glass-optics,blur(.45px)) saturate(1.12);
+}
+.studio-refraction .glass[data-optical]::after,.studio-refraction .lens[data-optical]::after {
+  border-top-color:#f5fbff79;
+  border-bottom-color:#a8ddff60;
 }
 @media (prefers-reduced-transparency:reduce) {
   .lens,.glass { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; background:#202226!important }
@@ -293,3 +302,5 @@ input[type=checkbox] { width:20px; height:20px; accent-color:#a6d6ff }
 
 .studio-sidebar { overflow:auto; scrollbar-width:thin }
 #studio-notifications { scroll-margin-top:14px }
+
+@media (prefers-contrast:more) { .glass, .lens { background-color:#161b25e6!important; border-color:#ecf4ff!important } }

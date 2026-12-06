@@ -73,13 +73,92 @@
     });
     renderSidebar();
   }
-  const supportsLens = typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url("#studio-lens")');
-  const chromium = navigator.userAgentData?.brands?.some(item => /Chrom/.test(item.brand)) ||
-    navigator.userAgent.includes('Chrome/') || navigator.userAgent.includes('Chromium/');
-  if (chromium && supportsLens) document.body.classList.add('studio-refraction');
+  // Custom vector field: neutral in the centre, displacement concentrated around the rounded edge.
+  function opticalPixels(w, h, width, height, radius) {
+    const pixels = new Uint8ClampedArray(w * h * 4);
+    const rim = Math.min(18, Math.max(8, radius * .68));
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const x = (i + .5) * width / w - width * .5;
+        const y = (j + .5) * height / h - height * .5;
+        const qx = Math.abs(x) - (width * .5 - radius);
+        const qy = Math.abs(y) - (height * .5 - radius);
+        const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+        const corner = Math.hypot(ox, oy);
+        const distance = corner + Math.min(Math.max(qx, qy), 0) - radius;
+        const t = Math.max(0, Math.min(1, -distance / rim));
+        const edge = distance < 0 && distance > -rim ? Math.sin(Math.PI * t) ** 1.25 : 0;
+        const nx = (corner > 0 ? ox / corner : Number(qx >= qy)) * Math.sign(x);
+        const ny = (corner > 0 ? oy / corner : Number(qy > qx)) * Math.sign(y);
+        const index = 4 * (j * w + i);
+        pixels[index] = 128 - 112 * nx * edge;
+        pixels[index + 1] = 128 - 112 * ny * edge;
+        pixels[index + 2] = 128;
+        pixels[index + 3] = 255;
+      }
+    }
+    return pixels;
+  }
+
+  function installOpticalSurfaces() {
+    const defs = document.getElementById('studio-optical-filters');
+    const cssSupports = typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url("#studio-optical-0")');
+    const chromium = navigator.userAgentData?.brands?.some(item => /Chrom/.test(item.brand)) ||
+      navigator.userAgent.includes('Chrome/') || navigator.userAgent.includes('Chromium/');
+    if (!defs || !chromium || !cssSupports || typeof ResizeObserver === 'undefined'
+        || window.matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)').matches) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svgNode = (tag, attrs) => {
+      const node = document.createElementNS(ns, tag);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+      return node;
+    };
+    const field = document.createElement('canvas');
+    const context = field.getContext('2d');
+    if (!context) return;
+
+    const surfaces = [...document.querySelectorAll('.glass,.chrome-button.lens')];
+    surfaces.forEach((surface, index) => {
+      const id = 'studio-optical-' + index;
+      const filter = svgNode('filter',{id,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',
+        x:0,y:0,'color-interpolation-filters':'sRGB'});
+      const image = svgNode('feImage',{x:0,y:0,preserveAspectRatio:'none',result:'edgeVector'});
+      const bend = svgNode('feDisplacementMap',{in:'SourceGraphic',in2:'edgeVector',xChannelSelector:'R',yChannelSelector:'G'});
+      filter.append(image,bend);
+      defs.append(filter);
+      let timer;
+      let previous = '';
+      const refresh = () => {
+        const width = Math.round(surface.clientWidth), height = Math.round(surface.clientHeight);
+        if (width < 24 || height < 24 || previous === width + 'x' + height) return;
+        previous = width + 'x' + height;
+        const radius = Math.min(width / 2, height / 2, parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 28);
+        const w = Math.max(25, Math.min(272, Math.round(width * .5)));
+        const h = Math.max(25, Math.min(230, Math.round(height * .5)));
+        field.width = w;
+        field.height = h;
+        context.putImageData(new ImageData(opticalPixels(w,h,width,height,radius), w, h),0,0);
+        for (const el of [filter,image]) {
+          el.setAttribute('width',width);
+          el.setAttribute('height',height);
+        }
+        image.setAttribute('href',field.toDataURL('image/png'));
+        bend.setAttribute('scale', surface.classList.contains('studio-sidebar') ? 29 : 21);
+        surface.style.setProperty('--studio-glass-optics', 'url(#' + id + ')');
+        surface.setAttribute('data-optical','');
+      };
+      new ResizeObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 110);
+      }).observe(surface);
+      refresh();
+    });
+    document.body.classList.add('studio-refraction');
+  }
+  try { installOpticalSurfaces(); } catch { /* Keep the CSS material if optical filters are unavailable. */ }
 
   if (window.matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) {
-    for (const lens of document.querySelectorAll('.lens')) {
+    for (const lens of document.querySelectorAll('.glass,.lens')) {
       lens.addEventListener('pointermove', event => {
         const bounds = lens.getBoundingClientRect();
         lens.style.setProperty('--spark-x', (event.clientX - bounds.left) + 'px');
