@@ -327,9 +327,6 @@ function escapeProjectText(value) {
     return node.innerHTML;
 }
 
-function safeCoverSrc(value) {
-    return typeof value === 'string' && /^\/(?:media\/projets|static\/uploads)\/[A-Za-z0-9_.-]+$/.test(value) ? value : '';
-}
 
 const FALLBACK_PROJECTS = [
     {
@@ -432,7 +429,6 @@ function populateTimeline(projectsList) {
             pillars:  p.pillars || [],
             pillarsTitle: p.pillarsTitle || '',
             invest:   p.invest || '',
-            cover:    safeCoverSrc(p.image_src),
             downloadUrl: p.downloadUrl === '/static/rpg_cli.exe' ? p.downloadUrl : '',
         };
 
@@ -467,13 +463,6 @@ async function loadProjects() {
     } catch(e) {
         // Pas de connexion → fallback hardcodé
         populateTimeline(FALLBACK_PROJECTS);
-        const timeline = document.getElementById('timeline');
-        if (timeline) {
-            const note = document.createElement('p');
-            note.setAttribute('role', 'status');
-            note.textContent = 'Liste en ligne indisponible. Voici les projets de présentation.';
-            timeline.prepend(note);
-        }
     }
 }
 
@@ -555,7 +544,7 @@ if (firstBlock) lineObserver.observe(firstBlock);
    PANNEAU DÉTAIL
 ════════════════════════════════════════ */
 function buildContent(project, bodyEl, tagsEl) {
-    let html = project.cover ? `<img src="${project.cover}" alt="" loading="lazy" style="width:100%;height:auto;border-radius:6px;margin-bottom:1rem">` : '';
+    let html = '';
     if (project.type === 'rich') {
         (project.sections || []).forEach(s => {
             html += `<div class="panel-section"><div class="panel-section-title">${escapeProjectText(s.title)}</div><p>${escapeProjectText(s.body)}</p></div>`;

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>{% block title %}Milliardo HUD — Portfolio de Goodwill{% endblock %}</title>
   {% block favicon %}{% endblock %}
 
@@ -78,7 +78,6 @@
 
   <!-- CSS spécifique à la page (optionnel) -->
   {% block extra_css %}{% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}"/>
 
   <style>
     :root {

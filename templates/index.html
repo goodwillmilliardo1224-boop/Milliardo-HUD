@@ -100,14 +100,6 @@
     </div>
   </section>
 
-  <nav class="mobile-portal-nav" aria-label="Univers du portfolio">
-    {% for portal in projets %}
-    <a href="{{ url_for('detail_projet', domaine=portal.domaine) }}">
-      <span class="material-symbols-outlined" aria-hidden="true">{{ portal.icon }}</span>
-      <span>{{ portal.titre }}</span>
-    </a>
-    {% endfor %}
-  </nav>
 
   <!-- 3. ENDING / FOOTER -->
   <footer class="site-footer">

@@ -310,10 +310,7 @@
             }, 500);
           })
           .catch(() => {
-            const status = document.createElement('p');
-            status.setAttribute('role', 'status');
-            status.textContent = 'Les projets Cyber sont temporairement indisponibles.';
-            container.appendChild(status);
+            console.warn('Projets Cyber : chargement indisponible.');
           });
     }
 
@@ -592,17 +589,6 @@
             logsCanvas.height = Math.max(1, window.innerHeight - 45);
         }
     }
-    function syncViewport() {
-        resizeLogsCanvas();
-        const viewport = window.visualViewport;
-        if (!viewport || Math.abs(viewport.scale - 1) < 0.02) {
-            document.documentElement.style.setProperty('--cyber-viewport-height',
-                Math.round(viewport?.height || window.innerHeight) + 'px');
-        }
-    }
-    window.addEventListener('resize', syncViewport, {passive:true});
-    window.visualViewport?.addEventListener('resize', syncViewport, {passive:true});
-    syncViewport();
 
     function initBackgroundGridStream() {
         const leftDataset = [

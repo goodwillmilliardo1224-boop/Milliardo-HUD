@@ -54,7 +54,7 @@
         const live = safeProjectUrl(project.live_url);
         const url = live || safeProjectUrl(project.github_url);
         if (url) {
-            const link = makeNode('a', 'ar-card-link', live ? 'Voir le projet' : 'Voir sur GitHub');
+            const link = makeNode('a', 'ar-card-link', live ? '→ Voir le projet' : '→ GitHub');
             link.href = url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
@@ -67,7 +67,6 @@
     async function loadGallery() {
         const gallery = document.getElementById('ar-gallery');
         if (!gallery) return;
-        const status = gallery.querySelector('[role="status"]');
         try {
             const response = await fetch(gallery.dataset.projectsUrl);
             if (!response.ok) throw new Error('Galerie indisponible');
@@ -75,13 +74,9 @@
             if (!Array.isArray(projects)) throw new Error('Réponse inattendue');
             const cards = projects.filter(project => project && typeof project === 'object'
                 && !Array.isArray(project)).map(projectCard);
-            if (cards.length) {
-                gallery.replaceChildren(...cards);
-            } else {
-                status.textContent = 'Aucun projet artistique publié pour le moment.';
-            }
+            gallery.replaceChildren(...cards);
         } catch {
-            status.textContent = 'La galerie est temporairement indisponible. Réessaie plus tard.';
+            console.warn('Galerie Art : chargement indisponible.');
         } finally {
             gallery.setAttribute('aria-busy', 'false');
         }
