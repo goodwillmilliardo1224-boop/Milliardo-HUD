@@ -6,6 +6,7 @@ import re
 import secrets
 from urllib.parse import urlsplit
 from uuid import uuid4
+from werkzeug.routing import BaseConverter
 
 from PIL import Image, UnidentifiedImageError
 from datetime import datetime, timezone
@@ -38,7 +39,16 @@ def get_project_from_json(domaine, search_domaine):
     projets_json = load_projets_json()
     return next((p for p in projets_json if p.get('domaine') == search_domaine or p.get('domaine') == domaine), None)
 
+class ProjectIdConverter(BaseConverter):
+    # Fresh databases use integer IDs; the existing portfolio uses UUIDs.
+    regex = r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]{1,19})"
+
+    def to_python(self, value):
+        return int(value) if value.isascii() and value.isdigit() else value.lower()
+
+
 app = Flask(__name__)
+app.url_map.converters["project_id"] = ProjectIdConverter
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")))
 app.secret_key = os.environ.get("SECRET_KEY")
@@ -297,7 +307,7 @@ def api_projects(categorie):
     if not cat:
         return jsonify([])
     try:
-        response = supabase.table('projects') \
+        response = require_supabase().table('projects') \
             .select("*") \
             .eq('category', cat) \
             .order('created_at', desc=True) \
@@ -575,7 +585,7 @@ def admin_project_new():
     return save_admin_project()
 
 
-@app.route("/admin/project/<int:pid>/edit", methods=["GET", "POST"])
+@app.route("/admin/project/<project_id:pid>/edit", methods=["GET", "POST"])
 @login_required
 def admin_project_edit(pid):
     try:
@@ -587,7 +597,7 @@ def admin_project_edit(pid):
     return save_admin_project(project)
 
 
-@app.route("/admin/project/<int:pid>/delete", methods=["POST"])
+@app.route("/admin/project/<project_id:pid>/delete", methods=["POST"])
 @login_required
 def admin_project_delete(pid):
     try:
@@ -600,7 +610,7 @@ def admin_project_delete(pid):
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/project/<int:pid>/toggle-featured", methods=["POST"])
+@app.route("/admin/project/<project_id:pid>/toggle-featured", methods=["POST"])
 @login_required
 def admin_toggle_featured(pid):
     try:
