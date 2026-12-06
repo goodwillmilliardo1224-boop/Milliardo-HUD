@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/accueilicon.png') }}">
 {% endblock %}
 
+{% block body_class %}universe-home{% endblock %}
 {% block content %}
 <main>
   <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;">Portfolio de Goodwill — Cybersécurité, Game Dev et Art</h1>
@@ -68,15 +69,11 @@
             {% set css_map = {'cybersec': 'cyber', 'gamedev': 'games'} %}
             {% set css_class = css_map.get(domaine, domaine) %}
             
-            <a href="{{ url_for('detail_projet', domaine=domaine) }}" class="seg seg-{{ css_class }}" id="seg-{{ css_class }}" data-target="ann-{{ css_class }}">
-              {% if projet.image %}
-                {# Ancien système JSON #}
-                <img src="{{ url_for('static', filename=projet.image) }}" alt="{{ projet.titre }}"/>
-              {% elif projet.image_url|project_image_src %}
-                {# Nouveau système DB avec upload #}
-                <img src="{{ projet.image_url|project_image_src }}" alt="{{ projet.title }}"/>
+            <a href="{{ url_for('detail_projet', domaine=domaine) }}" class="seg seg-{{ css_class }}" id="seg-{{ css_class }}" data-target="ann-{{ css_class }}" aria-label="{{ projet.titre }}">
+              {% if projet.image_url|project_image_src %}
+                <img src="{{ projet.image_url|project_image_src }}" alt=""/>
               {% else %}
-                <img src="{{ url_for('static', filename='img/cyber.jpg') }}" alt="Projet portfolio Milliardo"/>
+                <img src="{{ url_for('static', filename=projet.image) }}" alt=""/>
               {% endif %}
               <div class="seg-col"></div>
               <div class="seg-ov"></div>
@@ -102,6 +99,15 @@
       </div>
     </div>
   </section>
+
+  <nav class="mobile-portal-nav" aria-label="Univers du portfolio">
+    {% for portal in projets %}
+    <a href="{{ url_for('detail_projet', domaine=portal.domaine) }}">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ portal.icon }}</span>
+      <span>{{ portal.titre }}</span>
+    </a>
+    {% endfor %}
+  </nav>
 
   <!-- 3. ENDING / FOOTER -->
   <footer class="site-footer">

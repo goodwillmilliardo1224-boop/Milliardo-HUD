@@ -322,16 +322,30 @@ def api_projects(categorie):
         app.logger.warning("Project API unavailable for %s (%s)", cat, type(e).__name__)
         return jsonify(error="projects_unavailable"), 503
 
+def home_portals(projects):
+    """The home orb represents three stable universes, not individual projects."""
+    definitions = (
+        ("cybersec", "Cyber Sec", "img/cyber.jpg", "terminal", "Le numérique, la protection à votre service"),
+        ("gamedev", "Game Dev", "img/game.jpg", "sports_esports", "Entre dans un monde de divertissement"),
+        ("art", "Art", "img/art.jpg", "palette", "Créations et explorations visuelles"),
+    )
+    selected = {}
+    for project in projects:
+        category = normalize_domaine(project.category or "")
+        if category not in selected or (project.featured and not selected[category].featured):
+            selected[category] = project
+    return [
+        {"domaine": key, "titre": title, "image": image, "icon": icon, "description": description,
+         "image_url": selected[key].image_url if key in selected else ""}
+        for key, title, image, icon, description in definitions
+    ]
+
+
 @app.route('/')
 def index():
     db_projects = get_projects()
-    if not db_projects:
-        projets = load_projets_json()
-    else:
-        projets = db_projects
-    
     featured = [p for p in db_projects if p.featured]
-    return render_template('index.html', projets=projets, featured=featured, projects=db_projects)
+    return render_template('index.html', projets=home_portals(db_projects), featured=featured, projects=db_projects)
 
 # ── REDIRECTIONS 301 — URLs canoniques ──
 @app.route('/projet/cyber')

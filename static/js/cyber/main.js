@@ -514,7 +514,8 @@
         ];
     }
 
-    function initializeSystem() {
+    function initializeSystem(event) {
+        if (event?.type === 'keydown' && ['Tab','Shift','Control','Alt','Meta','Escape'].includes(event.key)) return;
         if (isInitialized) return;
         isInitialized = true;
 
@@ -559,7 +560,7 @@
                             if(tabsWrapper) tabsWrapper.classList.add('reveal');
                             if(cmdInput) cmdInput.classList.add('reveal');
                         setTimeout(() => { 
-                            if(terminalInput) terminalInput.focus();
+                            if (terminalInput && matchMedia("(pointer: fine)").matches) terminalInput.focus({preventScroll:true});
                             // Déclenchement de l'accueil IA
                             console.log("[DEBUG] Accueil IA lancé");
                             triggerWelcomeMessage();
@@ -588,26 +589,20 @@
     function resizeLogsCanvas() {
         if(logsCanvas) {
             logsCanvas.width = window.innerWidth;
-            logsCanvas.height = window.innerHeight - 45;
+            logsCanvas.height = Math.max(1, window.innerHeight - 45);
         }
     }
-    window.addEventListener('resize', () => {
+    function syncViewport() {
         resizeLogsCanvas();
-        
-        // Stabilisation du dock social face au clavier mobile
-        const dock = document.getElementById('social-dock');
-        if (dock) {
-            // Si le viewport rétrécit brusquement (clavier)
-            if (window.innerHeight < window.screen.height * 0.7) {
-                dock.style.position = 'absolute';
-                dock.style.bottom = '30px';
-            } else {
-                dock.style.position = 'fixed';
-                dock.style.bottom = (window.innerWidth <= 768) ? '30px' : '40px';
-            }
+        const viewport = window.visualViewport;
+        if (!viewport || Math.abs(viewport.scale - 1) < 0.02) {
+            document.documentElement.style.setProperty('--cyber-viewport-height',
+                Math.round(viewport?.height || window.innerHeight) + 'px');
         }
-    });
-    resizeLogsCanvas();
+    }
+    window.addEventListener('resize', syncViewport, {passive:true});
+    window.visualViewport?.addEventListener('resize', syncViewport, {passive:true});
+    syncViewport();
 
     function initBackgroundGridStream() {
         const leftDataset = [

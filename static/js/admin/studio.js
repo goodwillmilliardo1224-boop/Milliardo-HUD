@@ -5,6 +5,92 @@
       && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     window.particlesJS.load(backdrop.id, backdrop.dataset.particlesConfig);
   }
+  const layout = document.querySelector('[data-studio-layout]');
+  const sidebar = document.getElementById('studio-sidebar');
+  const toggle = document.querySelector('[data-sidebar-toggle]');
+  const sidebarClose = document.querySelector('[data-sidebar-close]');
+  const scrim = document.querySelector('[data-sidebar-scrim]');
+  const workspace = document.querySelector('.studio-workspace');
+  if (layout && sidebar && toggle && sidebarClose && scrim && workspace) {
+    const handset = window.matchMedia('(max-width: 700px)');
+    let collapsed = false;
+    let drawerOpen = false;
+    try { collapsed = localStorage.getItem('milliardo-studio-rail') === 'compact'; } catch {}
+    layout.classList.add('has-sidebar-js');
+    toggle.hidden = false;
+    function renderSidebar({ returnFocus = false, enter = false } = {}) {
+      const mobile = handset.matches;
+      const modal = mobile && drawerOpen;
+      layout.classList.toggle('sidebar-compact', !mobile && collapsed);
+      layout.classList.toggle('drawer-open', modal);
+      document.body.classList.toggle('sidebar-modal-open', modal);
+      workspace.inert = modal;
+      sidebar.inert = mobile && !drawerOpen;
+      scrim.hidden = !modal;
+      sidebarClose.hidden = !modal;
+      if (modal) {
+        sidebar.setAttribute('role', 'dialog');
+        sidebar.setAttribute('aria-modal', 'true');
+      } else {
+        sidebar.removeAttribute('role');
+        sidebar.removeAttribute('aria-modal');
+      }
+      toggle.setAttribute('aria-expanded', String(mobile ? drawerOpen : !collapsed));
+      toggle.setAttribute('aria-label', mobile ? 'Ouvrir le menu' : (collapsed ? 'Déplier le menu' : 'Replier le menu'));
+      if (modal && enter) sidebarClose.focus();
+      else if (returnFocus) toggle.focus();
+    }
+    function closeDrawer() {
+      if (!drawerOpen) return;
+      drawerOpen = false;
+      renderSidebar({returnFocus:true});
+    }
+    toggle.addEventListener('click', () => {
+      if (handset.matches) { drawerOpen = true; renderSidebar({enter:true}); }
+      else {
+        collapsed = !collapsed;
+        try { localStorage.setItem('milliardo-studio-rail', collapsed ? 'compact' : 'wide'); } catch {}
+        renderSidebar();
+      }
+    });
+    sidebarClose.addEventListener('click', closeDrawer);
+    scrim.addEventListener('click', closeDrawer);
+    handset.addEventListener('change', () => {
+      const wasInMenu = sidebar.contains(document.activeElement);
+      drawerOpen = false;
+      renderSidebar({returnFocus: handset.matches && wasInMenu});
+    });
+    document.addEventListener('keydown', event => {
+      if (!drawerOpen || !handset.matches) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeDrawer(); return; }
+      if (event.key !== 'Tab') return;
+      const targets = [...sidebar.querySelectorAll('a[href],button:not([hidden])')];
+      const first = targets[0], last = targets.at(-1);
+      if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    });
+    renderSidebar();
+  }
+  const supportsLens = typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url("#studio-lens")');
+  const chromium = navigator.userAgentData?.brands?.some(item => /Chrom/.test(item.brand)) ||
+    navigator.userAgent.includes('Chrome/') || navigator.userAgent.includes('Chromium/');
+  if (chromium && supportsLens) document.body.classList.add('studio-refraction');
+
+  if (window.matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches) {
+    for (const lens of document.querySelectorAll('.lens')) {
+      lens.addEventListener('pointermove', event => {
+        const bounds = lens.getBoundingClientRect();
+        lens.style.setProperty('--spark-x', (event.clientX - bounds.left) + 'px');
+        lens.style.setProperty('--spark-y', (event.clientY - bounds.top) + 'px');
+      }, {passive:true});
+      lens.addEventListener('pointerleave', () => {
+        lens.style.removeProperty('--spark-x'); lens.style.removeProperty('--spark-y');
+      });
+    }
+  }
+
   const search = document.querySelector('[data-project-search]');
   const projects = [...document.querySelectorAll('[data-project]')];
   const noResults = document.querySelector('[data-no-results]');
@@ -68,6 +154,17 @@
       placeholder.textContent = 'Pas d’image sélectionnée';
       updatePreview(objectUrl || preview.dataset.originalSrc);
     });
+  }
+  const notificationPanel = document.getElementById('studio-notifications');
+  function openLinkedSection() {
+    if (notificationPanel && window.location.hash === '#studio-notifications') {
+      notificationPanel.open = true;
+      if (layout?.classList.contains('drawer-open')) sidebarClose?.click();
+    }
+  }
+  if (notificationPanel) {
+    window.addEventListener('hashchange', openLinkedSection);
+    openLinkedSection();
   }
   const notify = document.querySelector('[data-notify-url]');
   if (notify) {

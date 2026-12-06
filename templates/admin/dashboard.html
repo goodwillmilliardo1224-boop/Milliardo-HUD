@@ -33,38 +33,47 @@
     </div>
     {% if projects %}
     <p class="glass empty" data-no-results role="status" hidden>Aucun projet ne correspond à ta recherche.</p>
-    <div class="project-grid">
-      {% for p in projects %}
-      {% set cover = p.image_url|project_image_src %}
-      <article class="glass studio-card" data-project>
-        <a class="project-cover" href="{{ url_for('admin_project_edit', pid=p.id) }}" tabindex="-1" aria-hidden="true">
-          {% if cover %}<img src="{{ cover }}" alt="" width="480" height="200" loading="lazy" data-cover-image>{% endif %}
-          <span class="cover-mark"{% if cover %} hidden{% endif %}>{{ (p.title or 'M')[:1]|upper }}</span>
-        </a>
-        <div class="project-info">
-          {% set labels = {'art': 'Art', 'cybersec': 'Cyber', 'gamedev': 'Game Dev'} %}
-          <span class="pill">{{ labels.get(p.category, p.category or 'Sans univers') }}</span>
-          <h3 data-project-title>{{ p.title or 'Projet sans titre' }}</h3>
-          <p class="project-description">{{ p.description or 'Aucune description.' }}</p>
-          {% if p.tech_list() %}<div class="tags">{% for tag in p.tech_list()[:3] %}<span class="pill">{{ tag }}</span>{% endfor %}</div>{% endif %}
-          <div class="project-tools">
-            <form method="post" action="{{ url_for('admin_toggle_featured', pid=p.id) }}">
-              <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
-              <button type="submit" class="button button-muted star{% if p.featured %} starred{% endif %}" aria-pressed="{{ 'true' if p.featured else 'false' }}" aria-label="Mettre en vedette : {{ p.title }}"><span aria-hidden="true">{{ '★' if p.featured else '☆' }}</span> Vedette</button>
-            </form>
-            {% if p.live_url|project_http_url %}<a class="button button-muted" href="{{ p.live_url|project_http_url }}" target="_blank" rel="noopener noreferrer">Site ↗</a>{% endif %}
-            {% if p.github_url|project_http_url %}<a class="button button-muted" href="{{ p.github_url|project_http_url }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>{% endif %}
-          </div>
-        </div>
-        <div class="card-actions">
-          <a class="button button-primary" href="{{ url_for('admin_project_edit', pid=p.id) }}">Modifier</a>
-          <form method="post" action="{{ url_for('admin_project_delete', pid=p.id) }}" data-delete-form>
-            <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
-            <button type="submit" class="button button-danger">Supprimer</button>
-          </form>
-        </div>
-      </article>
-      {% endfor %}
+    <div class="glass project-table-frame">
+      <table class="project-table">
+        <thead><tr><th scope="col">Projet</th><th scope="col">Univers</th><th scope="col">Technologies</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          {% set labels = {'art':'Art', 'cybersec':'Cyber', 'gamedev':'Game Dev'} %}
+          {% for p in projects %}
+          {% set cover = p.image_url|project_image_src %}
+          <tr data-project>
+            <td>
+              <div class="project-cell">
+                <div class="table-cover" aria-hidden="true">
+                  {% if cover %}<img src="{{ cover }}" alt="" loading="lazy" data-cover-image>{% endif %}
+                  <span{% if cover %} hidden{% endif %}>{{ (p.title or 'M')[:1]|upper }}</span>
+                </div>
+                <div class="project-identity">
+                  <h3 data-project-title>{{ p.title or 'Projet sans titre' }}</h3>
+                  <p class="project-description">{{ p.description or 'Aucune description.' }}</p>
+                </div>
+              </div>
+            </td>
+            <td><span class="pill">{{ labels.get(p.category, p.category or 'Sans univers') }}</span></td>
+            <td><div class="tags">{% for tag in p.tech_list()[:3] %}<span class="pill">{{ tag }}</span>{% else %}<span class="quiet">—</span>{% endfor %}</div></td>
+            <td>
+              <div class="table-actions">
+                <form method="post" action="{{ url_for('admin_toggle_featured', pid=p.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+                  <button type="submit" class="button button-muted star{% if p.featured %} starred{% endif %}" aria-pressed="{{ 'true' if p.featured else 'false' }}" aria-label="Mettre en vedette : {{ p.title }}"><span aria-hidden="true">{{ '★' if p.featured else '☆' }}</span></button>
+                </form>
+                <a class="button button-muted" href="{{ url_for('admin_project_edit', pid=p.id) }}">Modifier</a>
+                {% if p.live_url|project_http_url %}<a class="button button-muted" href="{{ p.live_url|project_http_url }}" target="_blank" rel="noopener noreferrer">Site ↗</a>{% endif %}
+                {% if p.github_url|project_http_url %}<a class="button button-muted" href="{{ p.github_url|project_http_url }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>{% endif %}
+                <form method="post" action="{{ url_for('admin_project_delete', pid=p.id) }}" data-delete-form>
+                  <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+                  <button type="submit" class="button button-danger">Supprimer</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
     {% else %}
     <div class="glass empty">
@@ -74,7 +83,7 @@
     </div>
     {% endif %}
   </section>
-  <details class="glass tools-panel">
+  <details class="glass tools-panel" id="studio-notifications">
     <summary>Notifications aux abonnés</summary>
     <form method="post" action="{{ url_for('admin_notify') }}" class="notification-form" data-notify-url="{{ url_for('admin_notify') }}">
       <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">

@@ -14,20 +14,43 @@
   <div id="particles-js" data-particles-config="{{ url_for('static', filename='js/particles-config.json') }}" aria-hidden="true"></div>
   <div class="studio-scanlines" aria-hidden="true"></div>
   <a class="skip-link" href="#studio-main">Aller au contenu</a>
+  <svg class="studio-filter-defs" width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id="studio-lens" x="0%" y="0%" width="100%" height="100%" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB">
+        <feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAADACAIAAAAobLKlAAADHklEQVR42u3WTW/dNhCF4ZdDSqJkBclP9j9OYhu6+qBmsqiNJm7qokUXV8AZaCNQXDwg54zS4+Mjv5ZVyIQR3HsFhMOJre+Xys8v3Yj10OOFM18Ddp54gwHb6W6/g9WJUrERKm0gCp7uHebB0WgbrNiNM1GXX2FTZRjoRvKMz+wTrYcrwLadfcFfyNAF7kzrG2zsqIWxo1bKA/6F5TPbyH73sBYsN5bveFAa9SAOUsd4UIDeGI0581AYBmLGJp64QJ2Jl4mvJ7EwFFoGIxsjlGr0UGF2vjhz8PTEt2cwLlHh3IKnYHbCKdDDapQMxRka087nhcl4/oYZVq7RY94I5zk4F/qdsdGcE4oF+aQEfWPc4AmDYnQd1HuHHSvtwB3gdrL/oXI8KAQEyUmQ9tcNCSoMA1t/v6ptZ93+HLbx9vxmQL+rfmPfCbvT1to//IEoH++34Dzvsrv+6YOLZN+/L8EEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDBBBNMMMEEE0wwwQQTTDDB/t8qHy97gN/lgRik/wrbN2K/0wNJ0PcwfAALCMIJJxrpBAhnPdjWu75sA9RK6l77KWVSIRkYJIoH50k72DduC9MLHjTnaBD33khdopTXaznO9BNlIHdYppzQnK2x7HxfOL8SNzxwv0BCGJiREp9GZmMqDJmSyZmyGgOs8OKEswTxRDxfJv0SjJ+olcF5cCr0UI0C7MbNINMKZcBnlpPzdoGrmBPziM34QCnUzGj09paKt450Eh1HJTc82HvafgFYSUw9ZcIfyJWuYyiM3U9xv1TcOQIDCm3ErxAelhgKeYCKjZSBWv8yx9aJLmEZerzh5zXCo8vkAj3W041/M6CPEUZshZPwayRHNnLG6vulH5RWEH8kSpTFAAAAAElFTkSuQmCC" result="edgeMap"/>
+        <feDisplacementMap in="SourceGraphic" in2="edgeMap" scale=".036" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+  <div class="studio-layout" data-studio-layout>
   {% block chrome %}
-  <header class="studio-nav glass">
-    <a class="studio-brand" href="{{ url_for('admin_dashboard') }}"><span class="studio-mark" aria-hidden="true">M</span><span>Milliardo<span class="brand-sub">STUDIO</span></span></a>
+  <button type="button" class="sidebar-scrim" data-sidebar-scrim aria-label="Fermer le menu" tabindex="-1" hidden></button>
+  <aside class="studio-sidebar glass lens" id="studio-sidebar" aria-label="Menu du studio">
+    <div class="sidebar-header">
+      <a class="studio-brand" href="{{ url_for('admin_dashboard') }}" aria-label="Milliardo Studio"><span class="studio-mark" aria-hidden="true">M</span><span class="nav-label">Milliardo<span class="brand-sub">STUDIO</span></span></a>
+      <button type="button" class="button chrome-button mobile-close" data-sidebar-close aria-label="Fermer le menu" hidden>×</button>
+    </div>
     <nav aria-label="Navigation du studio">
-      <a href="{{ url_for('admin_dashboard') }}"{% if request.endpoint == 'admin_dashboard' %} aria-current="page"{% endif %}>Projets</a>
-      <a href="{{ url_for('admin_project_new') }}"{% if request.endpoint == 'admin_project_new' %} aria-current="page"{% endif %}>Nouveau</a>
-      <a href="{{ url_for('index') }}">Site public <span aria-hidden="true">↗</span></a>
+      <a class="sidebar-link" href="{{ url_for('admin_dashboard') }}"{% if request.endpoint == 'admin_dashboard' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="nav-label">Projets</span></a>
+      <a class="sidebar-link" href="{{ url_for('admin_project_new') }}"{% if request.endpoint == 'admin_project_new' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="nav-label">Nouveau projet</span></a>
+      <a class="sidebar-link" href="{{ url_for('admin_dashboard') }}#studio-notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9M10 20h4"/></svg><span class="nav-label">Notifications</span></a>
+      <a class="sidebar-link" href="{{ url_for('index') }}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6m0-6-9 9m7-1v5H6V7h5"/></svg><span class="nav-label">Site public</span></a>
     </nav>
-    <form method="post" action="{{ url_for('admin_logout') }}">
+    <form method="post" action="{{ url_for('admin_logout') }}" class="sidebar-bottom">
       <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
-      <button class="button button-muted logout" type="submit">Déconnexion</button>
+      <button class="sidebar-link" type="submit"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H5v14h5m4-12 5 5-5 5m-6-5h11"/></svg><span class="nav-label">Déconnexion</span></button>
     </form>
-  </header>
+  </aside>
   {% endblock %}
-  {% block content %}{% endblock %}
+  <div class="studio-workspace">
+    {% block workspace_toolbar %}
+    <header class="studio-toolbar">
+      <button type="button" class="button chrome-button lens" data-sidebar-toggle aria-controls="studio-sidebar" aria-expanded="true" aria-label="Replier le menu" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16m-3-10h.1m-.1 4h.1"/></svg></button>
+      <span>Administration <span class="toolbar-breadcrumb" aria-hidden="true">/</span> <strong>Milliardo Studio</strong></span>
+    </header>
+    {% endblock %}
+    {% block content %}{% endblock %}
+  </div>
+  </div>
 </body>
 </html>

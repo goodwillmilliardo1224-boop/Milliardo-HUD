@@ -77,7 +77,7 @@
 
 <div id="intro-screen">
     <div class="mini-square-blink"></div>
-    <div class="press-text">PRESS ANY KEY</div>
+    <button type="button" class="press-text cyber-enter">Entrer dans le terminal</button>
 </div>
 
 <canvas id="bg-logs-canvas"></canvas>
@@ -97,7 +97,7 @@
             <div id="chat-display-area" class="hidden"></div>
             
             <div class="tabs-wrapper">
-                <button class="tabs-arrow left" id="tabs-left">&#8249;</button>
+                <button class="tabs-arrow left" id="tabs-left" aria-label="Commandes précédentes">&#8249;</button>
                 <div class="hud-navigation-tabs" id="tabs-scroll">
                     <button class="nav-tab special" onclick="handleTabClick('/help')">/help</button>
                     <button class="nav-tab" onclick="handleTabClick('/full-access')">/Tout savoir</button>
@@ -107,7 +107,7 @@
                     <button class="nav-tab" onclick="handleTabClick('/stack')">/stack</button>
                     <button class="nav-tab" onclick="handleTabClick('/contact')">/contact</button>
                 </div>
-                <button class="tabs-arrow right" id="tabs-right">&#8250;</button>
+                <button class="tabs-arrow right" id="tabs-right" aria-label="Commandes suivantes">&#8250;</button>
             </div>
 
             <div class="cmd-input-container" onclick="focusInputField()">
@@ -123,8 +123,8 @@
                     >
                 </div>
                 <div class="cmd-right-controls">
-                    <button class="cmd-btn-box" onclick="insertSlash(event)">/</button>
-                    <button class="cmd-btn-arrow" onclick="submitCommand(event)">↑</button>
+                    <button class="cmd-btn-box" aria-label="Insérer une barre oblique" onclick="insertSlash(event)">/</button>
+                    <button class="cmd-btn-arrow" aria-label="Envoyer la commande" onclick="submitCommand(event)">↑</button>
                 </div>
             </div>
         </div>

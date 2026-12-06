@@ -68,14 +68,14 @@
 <header id="navbar">
     <div class="logo-milliardo nav-glitch" data-text="MILLI@RD0">MILLI<span class="at-rouge">@</span>RD0</div>
     
-    <nav class="nav-liens-header">
+    <nav class="nav-liens-header" aria-label="Navigation Game Dev">
         <a href="/">accueil</a>
         <a href="#first-block">about</a>
         <a href="#timeline">projets</a>
         <a href="#grid-inspirations">inspirations</a>
     </nav>
 
-    <a href="/" class="bouton-valorant bouton-sortie-rect" title="Menu">
+    <a href="/" class="bouton-valorant bouton-sortie-rect" title="Menu" aria-label="Retour au portfolio">
         <span class="bouton-valorant-interieur">
             <span class="effet-glissement"></span>
             <span class="texte-bouton-rect">EXIT_SESSION_</span>
@@ -164,7 +164,7 @@
         <div class="residual-line"></div>
 
         <!-- Panneau gauche -->
-        <div class="detail-panel from-left" id="panel-left">
+        <div class="detail-panel from-left" id="panel-left" inert>
             <div class="panel-scroll" id="scroll-left">
                 <div class="panel-eyebrow" id="pl-eyebrow"></div>
                 <h2 class="panel-title" id="pl-title"></h2>
@@ -179,7 +179,7 @@
         </div>
 
         <!-- Panneau droit -->
-        <div class="detail-panel from-right" id="panel-right">
+        <div class="detail-panel from-right" id="panel-right" inert>
             <div class="panel-scroll" id="scroll-right">
                 <div class="panel-eyebrow" id="pr-eyebrow"></div>
                 <h2 class="panel-title" id="pr-title"></h2>
@@ -590,6 +590,7 @@ function buildContent(project, bodyEl, tagsEl) {
     tagsEl.innerHTML = (project.tags || []).map(t => `<span class="panel-tag-item">${escapeProjectText(t)}</span>`).join('');
 }
 
+let panelOpener = null;
 function openPanel(btn) {
     const item = btn.closest('.timeline-item');
     const side = item.classList.contains('right') ? 'left' : 'right';
@@ -606,11 +607,22 @@ function openPanel(btn) {
     const wrapper = document.getElementById('wrapper');
     wrapper.classList.remove('panel-open-left', 'panel-open-right');
     wrapper.classList.add('panel-open', `panel-open-${side}`);
+    panelOpener = btn;
+    const active = document.getElementById(`panel-${side}`);
+    active.removeAttribute('inert');
+    active.querySelector('.panel-scroll').scrollTop = 0;
+    active.querySelector('.btn-close').focus({preventScroll:true});
 }
 
 function closePanel() {
     document.getElementById('wrapper').classList.remove('panel-open', 'panel-open-left', 'panel-open-right');
+    for (const panel of document.querySelectorAll('.detail-panel')) panel.setAttribute('inert','');
+    panelOpener?.focus({preventScroll:true});
+    panelOpener = null;
 }
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && panelOpener) closePanel();
+});
 
 document.addEventListener('mousedown', (e) => {
     const wrapper = document.getElementById('wrapper');
