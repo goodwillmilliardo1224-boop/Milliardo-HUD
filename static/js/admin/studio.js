@@ -279,3 +279,66 @@
     });
   }
 })();
+
+
+(() => {
+  'use strict';
+  const tools = document.querySelector('[data-wallpaper-tools]');
+  const layer = document.querySelector('[data-wallpaper-layer]');
+  if (!tools || !layer) return;
+  const file = tools.querySelector('[data-wallpaper-file]');
+  const bg = layer.querySelector('img');
+  const pick = tools.querySelector('[data-wallpaper-pick]');
+  const reset = tools.querySelector('[data-wallpaper-reset]');
+  const status = tools.querySelector('[data-wallpaper-status]');
+  const allowed = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  let displayed = null;
+  let revision = 0;
+
+  function announce(text, error = false) {
+    status.classList.toggle('sr-only', !error);
+    status.textContent = text;
+  }
+  function clear() {
+    revision += 1;
+    layer.hidden = reset.hidden = true;
+    document.body.classList.remove('studio-wallpaper-on');
+    bg.removeAttribute('src');
+    if (displayed) URL.revokeObjectURL(displayed);
+    displayed = null;
+    announce('Fond d’origine rétabli.');
+    pick.focus();
+  }
+
+  tools.hidden = false;
+  pick.addEventListener('click', () => file.click());
+  reset.addEventListener('click', clear);
+  file.addEventListener('change', async () => {
+    const selected = file.files[0];
+    file.value = '';
+    if (!selected) return;
+    const current = ++revision;
+    if (!allowed.has(selected.type) || selected.size > 12 * 1024 * 1024) {
+      announce('Choisis un JPEG, PNG ou WebP de 12 Mo maximum.', true);
+      return;
+    }
+    const link = URL.createObjectURL(selected);
+    try {
+      const probe = new Image();
+      probe.src = link;
+      await probe.decode();
+      if (current !== revision) return;
+      bg.classList.toggle('is-portrait', probe.naturalHeight > probe.naturalWidth);
+      bg.src = link;
+      if (displayed) URL.revokeObjectURL(displayed);
+      displayed = link;
+      layer.hidden = reset.hidden = false;
+      document.body.classList.add('studio-wallpaper-on');
+      announce('Fond de test appliqué dans cet onglet.');
+    } catch {
+      if (current === revision) announce('Impossible de lire cette image.', true);
+    } finally {
+      if (displayed !== link) URL.revokeObjectURL(link);
+    }
+  });
+})();

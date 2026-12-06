@@ -304,3 +304,14 @@ input[type=checkbox] { width:20px; height:20px; accent-color:#a6d6ff }
 #studio-notifications { scroll-margin-top:14px }
 
 @media (prefers-contrast:more) { .glass, .lens { background-color:#161b25e6!important; border-color:#ecf4ff!important } }
+
+
+/* Temporary, browser-local wallpaper; not part of the uploaded projects. */
+.studio-wallpaper { position:fixed; z-index:-3; inset:0; overflow:hidden; pointer-events:none; background:#000 }
+.studio-wallpaper img { position:absolute; top:50%; left:50%; width:100vw; height:100vh; height:100dvh; object-fit:cover; transform:translate(-50%,-50%) }
+.studio-wallpaper img.is-portrait { width:100vh; width:100dvh; height:100vw; transform:translate(-50%,-50%) rotate(90deg) }
+.studio-wallpaper::after { position:absolute; content:""; inset:0; background:linear-gradient(108deg,#08050b80,#08050b88) }
+body.studio-wallpaper-on #particles-js { background:transparent }
+.studio-wallpaper-tools { display:flex; margin-inline-start:auto; flex-wrap:wrap; justify-content:flex-end; gap:5px }
+.studio-wallpaper-tools .button { min-height:36px; padding:.32rem .62rem; white-space:nowrap; font-size:.76rem }
+.studio-wallpaper-tools [role=status]:not(.sr-only) { flex-basis:100%; max-width:20ch }

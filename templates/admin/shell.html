@@ -11,6 +11,7 @@
   <script src="{{ url_for('static', filename='js/admin/studio.js') }}" defer></script>
 </head>
 <body class="{% block body_class %}studio{% endblock %}">
+  <div class="studio-wallpaper" data-wallpaper-layer hidden aria-hidden="true"><img alt=""></div>
   <div id="particles-js" data-particles-config="{{ url_for('static', filename='js/particles-config.json') }}" aria-hidden="true"></div>
   <div class="studio-scanlines" aria-hidden="true"></div>
   <a class="skip-link" href="#studio-main">Aller au contenu</a>
@@ -40,6 +41,12 @@
     <header class="studio-toolbar">
       <button type="button" class="button chrome-button lens" data-sidebar-toggle aria-controls="studio-sidebar" aria-expanded="true" aria-label="Replier le menu" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16m-3-10h.1m-.1 4h.1"/></svg></button>
       <span>Administration <span class="toolbar-breadcrumb" aria-hidden="true">/</span> <strong>Milliardo Studio</strong></span>
+      <div class="studio-wallpaper-tools" data-wallpaper-tools hidden>
+        <input type="file" accept="image/jpeg,image/png,image/webp" data-wallpaper-file hidden>
+        <button type="button" class="button button-muted" data-wallpaper-pick>Tester un fond</button>
+        <button type="button" class="button button-muted" data-wallpaper-reset hidden>Fond d’origine</button>
+        <span class="sr-only" role="status" data-wallpaper-status></span>
+      </div>
     </header>
     {% endblock %}
     {% block content %}{% endblock %}
