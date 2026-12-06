@@ -319,7 +319,17 @@
    BASE DE DONNÉES DES PROJETS — DYNAMIQUE
    (fallback hardcodé si Supabase vide)
 ════════════════════════════════════════ */
-let PROJECTS = {};
+let PROJECTS = Object.create(null);
+
+function escapeProjectText(value) {
+    const node = document.createElement('span');
+    node.textContent = String(value ?? '');
+    return node.innerHTML;
+}
+
+function safeCoverSrc(value) {
+    return typeof value === 'string' && /^\/(?:media\/projets|static\/uploads)\/[A-Za-z0-9_.-]+$/.test(value) ? value : '';
+}
 
 const FALLBACK_PROJECTS = [
     {
@@ -422,6 +432,8 @@ function populateTimeline(projectsList) {
             pillars:  p.pillars || [],
             pillarsTitle: p.pillarsTitle || '',
             invest:   p.invest || '',
+            cover:    safeCoverSrc(p.image_src),
+            downloadUrl: p.downloadUrl === '/static/rpg_cli.exe' ? p.downloadUrl : '',
         };
 
         const item = document.createElement('div');
@@ -429,9 +441,9 @@ function populateTimeline(projectsList) {
         item.dataset.id = id;
         item.innerHTML = `
             <div class="timeline-dot"></div>
-            <span class="tl-line"><span class="tl-inner tl-title">${p.title}</span></span>
-            <span class="tl-line"><span class="tl-inner tl-company">${p.company || tags.slice(0,2).join(' • ') || ''}</span></span>
-            <span class="tl-line"><span class="tl-inner tl-desc">${p.description ? p.description.substring(0,100)+'...' : (p.sections?.[0]?.body?.substring(0,100)+'...' || '')}</span></span>
+            <span class="tl-line"><span class="tl-inner tl-title">${escapeProjectText(p.title)}</span></span>
+            <span class="tl-line"><span class="tl-inner tl-company">${escapeProjectText(p.company || tags.slice(0,2).join(' • '))}</span></span>
+            <span class="tl-line"><span class="tl-inner tl-desc">${escapeProjectText(p.description ? p.description.substring(0,100)+'…' : (p.sections?.[0]?.body?.substring(0,100) || ''))}</span></span>
             <span class="tl-line"><span class="tl-inner"><button class="btn-details" onclick="openPanel(this)">Voir détails</button></span></span>
         `;
         timeline.appendChild(item);
@@ -442,7 +454,9 @@ function populateTimeline(projectsList) {
 async function loadProjects() {
     try {
         const res = await fetch('/api/projects/games');
+        if (!res.ok) throw new Error('Projects unavailable');
         const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('Invalid project list');
 
         if (data.length > 0) {
             populateTimeline(data);
@@ -452,8 +466,14 @@ async function loadProjects() {
         }
     } catch(e) {
         // Pas de connexion → fallback hardcodé
-        console.warn('Erreur chargement projets games, fallback local:', e);
         populateTimeline(FALLBACK_PROJECTS);
+        const timeline = document.getElementById('timeline');
+        if (timeline) {
+            const note = document.createElement('p');
+            note.setAttribute('role', 'status');
+            note.textContent = 'Liste en ligne indisponible. Voici les projets de présentation.';
+            timeline.prepend(note);
+        }
     }
 }
 
@@ -535,21 +555,21 @@ if (firstBlock) lineObserver.observe(firstBlock);
    PANNEAU DÉTAIL
 ════════════════════════════════════════ */
 function buildContent(project, bodyEl, tagsEl) {
-    let html = '';
+    let html = project.cover ? `<img src="${project.cover}" alt="" loading="lazy" style="width:100%;height:auto;border-radius:6px;margin-bottom:1rem">` : '';
     if (project.type === 'rich') {
         (project.sections || []).forEach(s => {
-            html += `<div class="panel-section"><div class="panel-section-title">${s.title}</div><p>${s.body}</p></div>`;
+            html += `<div class="panel-section"><div class="panel-section-title">${escapeProjectText(s.title)}</div><p>${escapeProjectText(s.body)}</p></div>`;
         });
         if (project.pillars && project.pillars.length) {
             const pTitle = project.pillarsTitle || "Pourquoi ce projet va réussir";
-            html += `<div class="panel-section"><div class="panel-section-title">${pTitle}</div><div class="panel-pillars">`;
+            html += `<div class="panel-section"><div class="panel-section-title">${escapeProjectText(pTitle)}</div><div class="panel-pillars">`;
             project.pillars.forEach(p => {
-                html += `<div class="pillar"><div class="pillar-title">${p.title}</div><div class="pillar-body">${p.body}</div></div>`;
+                html += `<div class="pillar"><div class="pillar-title">${escapeProjectText(p.title)}</div><div class="pillar-body">${escapeProjectText(p.body)}</div></div>`;
             });
             html += `</div></div>`;
         }
         if (project.invest) {
-            html += `<div class="panel-invest"><div class="panel-section-title">L'Opportunité · Appel à l'investissement</div><p>${project.invest}</p></div>`;
+            html += `<div class="panel-invest"><div class="panel-section-title">L'Opportunité · Appel à l'investissement</div><p>${escapeProjectText(project.invest)}</p></div>`;
         }
         if (project.downloadUrl) {
             html += `
@@ -564,10 +584,10 @@ function buildContent(project, bodyEl, tagsEl) {
                 </div>`;
         }
     } else {
-        html = `<div class="panel-section"><p>${project.body}</p></div>`;
+        html += `<div class="panel-section"><p>${escapeProjectText(project.body)}</p></div>`;
     }
     bodyEl.innerHTML = html;
-    tagsEl.innerHTML = (project.tags || []).map(t => `<span class="panel-tag-item">${t}</span>`).join('');
+    tagsEl.innerHTML = (project.tags || []).map(t => `<span class="panel-tag-item">${escapeProjectText(t)}</span>`).join('');
 }
 
 function openPanel(btn) {

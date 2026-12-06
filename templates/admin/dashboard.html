@@ -261,11 +261,11 @@
             </td>
             <td>
               <div class="actions">
-                {% if p.live_url %}
-                  <a href="{{ p.live_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="Voir le projet">🌐</a>
+                {% if p.live_url|project_http_url %}
+                  <a href="{{ p.live_url|project_http_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="Voir le projet">🌐</a>
                 {% endif %}
-                {% if p.github_url %}
-                  <a href="{{ p.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="GitHub">🐙</a>
+                {% if p.github_url|project_http_url %}
+                  <a href="{{ p.github_url|project_http_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="GitHub">🐙</a>
                 {% endif %}
                 <a href="{{ url_for('admin_project_edit', pid=p.id) }}" class="btn btn-warning">✏️ Modifier</a>
                 <form method="POST" action="{{ url_for('admin_project_delete', pid=p.id) }}"

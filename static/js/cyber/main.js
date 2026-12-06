@@ -231,9 +231,13 @@
 
     function displayProjectsHUD(container) {
         fetch('/api/projects/cyber')
-          .then(r => r.json())
+          .then(r => {
+            if (!r.ok) throw new Error('Projects unavailable');
+            return r.json();
+          })
           .then(data => {
-            // Fallback si Supabase vide
+            if (!Array.isArray(data)) throw new Error('Invalid project list');
+            // Exemples locaux si la liste est vide
             const liste = data.length > 0 ? data.map(p => ({
                 titre:       p.title,
                 description: p.description,
@@ -273,18 +277,30 @@
                                <span style="font-size:12px;color:rgba(255,255,255,0.2);font-family:'Courier New',monospace;letter-spacing:3px;font-weight:bold;">[ VIEW_IMG ]</span>
                            </div>`;
 
-                    const linkHtml = p.github_url
-                        ? `<a href="${p.github_url}" target="_blank" style="font-size:10px;color:#00F5FF;margin-top:4px;text-decoration:none;">→ GitHub</a>`
-                        : (p.live_url ? `<a href="${p.live_url}" target="_blank" style="font-size:10px;color:#00F5FF;margin-top:4px;text-decoration:none;">→ Live</a>` : '');
-
                     card.innerHTML = `
                         ${imgHtml}
-                        <div style="padding:12px;border-top:1px solid rgba(255,255,255,0.1);flex:1;display:flex;flex-direction:column;justify-content:center;background:rgba(0,0,0,0.2);">
-                            <div style="font-size:13px;color:#fff;font-family:'Courier New',monospace;letter-spacing:1px;line-height:1.3;font-weight:bold;">${p.titre}</div>
-                            ${p.tags ? `<div style="font-size:10px;color:rgba(0,245,255,0.7);margin-top:4px;">${p.tags}</div>` : ''}
-                            ${linkHtml}
+                        <div class="hud-project-body" style="padding:12px;border-top:1px solid rgba(255,255,255,0.1);flex:1;display:flex;flex-direction:column;justify-content:center;background:rgba(0,0,0,0.2);">
+                            <div class="hud-project-title" style="font-size:13px;color:#fff;font-family:'Courier New',monospace;letter-spacing:1px;line-height:1.3;font-weight:bold;"></div>
                         </div>
                     `;
+                    card.querySelector('.hud-project-title').textContent = p.titre || 'Projet sans titre';
+                    const body = card.querySelector('.hud-project-body');
+                    if (typeof p.tags === 'string' && p.tags) {
+                        const tags = document.createElement('div');
+                        tags.style.cssText = 'font-size:10px;color:rgba(0,245,255,0.7);margin-top:4px';
+                        tags.textContent = p.tags;
+                        body.append(tags);
+                    }
+                    const destination = p.github_url || p.live_url;
+                    if (typeof destination === 'string' && /^https?:\/\//i.test(destination)) {
+                        const link = document.createElement('a');
+                        link.href = destination;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.textContent = p.github_url ? '→ GitHub' : '→ Live';
+                        link.style.cssText = 'font-size:10px;color:#00F5FF;margin-top:4px;text-decoration:none';
+                        body.append(link);
+                    }
                     card.addEventListener('mouseenter', () => { card.style.borderColor = '#1a74b1'; card.style.transform = 'translateY(-5px)'; });
                     card.addEventListener('mouseleave', () => { card.style.borderColor = 'rgba(255,255,255,0.15)'; card.style.transform = 'translateY(0)'; });
                     grid.appendChild(card);
@@ -294,7 +310,10 @@
             }, 500);
           })
           .catch(() => {
-            console.warn('Erreur chargement projets cyber');
+            const status = document.createElement('p');
+            status.setAttribute('role', 'status');
+            status.textContent = 'Les projets Cyber sont temporairement indisponibles.';
+            container.appendChild(status);
           });
     }
 

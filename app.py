@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from PIL import Image, UnidentifiedImageError
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import wraps
 
 from flask import Flask, render_template, abort, request, jsonify, redirect, url_for, session, flash, send_from_directory
@@ -74,6 +74,18 @@ def require_supabase():
     if supabase is None:
         raise RuntimeError("Supabase non configuré")
     return supabase
+
+
+@app.template_filter("project_http_url")
+def project_http_url(value):
+    if not isinstance(value, str) or not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return ""
+    try:
+        parsed = urlsplit(value)
+        return (value if parsed.scheme in {"http", "https"} and parsed.hostname
+                and not parsed.username and not parsed.password else "")
+    except ValueError:
+        return ""
 
 
 @app.template_filter("project_image_src")
@@ -297,9 +309,9 @@ def api_projects(categorie):
                 'title':       p.get('title', ''),
                 'description': p.get('description', ''),
                 'tech_stack':  p.get('tech_stack', ''),
-                'github_url':  p.get('github_url', ''),
-                'live_url':    p.get('live_url', ''),
-                'trailer_url': p.get('trailer_url', ''),
+                'github_url':  project_http_url(p.get('github_url')),
+                'live_url':    project_http_url(p.get('live_url')),
+                'trailer_url': project_http_url(p.get('trailer_url')),
                 'image_url':   p.get('image_url', ''),
                 'image_src':   project_image_src(p.get('image_url')),
                 'featured':    p.get('featured', False),
@@ -307,10 +319,8 @@ def api_projects(categorie):
             })
         return jsonify(projects)
     except Exception as e:
-        print(f"⚠️ API projects error: {e}")
-        if cat == 'art':
-            return jsonify(error="art_gallery_unavailable"), 503
-        return jsonify([])
+        app.logger.warning("Project API unavailable for %s (%s)", cat, type(e).__name__)
+        return jsonify(error="projects_unavailable"), 503
 
 @app.route('/')
 def index():
@@ -505,14 +515,8 @@ def admin_form_data():
     if data["category"] not in {"art", "cybersec", "gamedev"}:
         raise ProjectFormError("Choisis une catégorie : Art, Cyber ou Game Dev.")
     for field in ("github_url", "live_url", "trailer_url"):
-        if data[field]:
-            try:
-                parsed = urlsplit(data[field])
-                valid = parsed.scheme in {"https", "http"} and parsed.hostname and not parsed.username and not parsed.password
-            except ValueError:
-                valid = False
-            if not valid:
-                raise ProjectFormError("Les liens doivent être des URL complètes en http ou https.")
+        if data[field] and not project_http_url(data[field]):
+            raise ProjectFormError("Les liens doivent être des URL complètes en http ou https.")
     data["featured"] = "featured" in request.form
     return data
 
@@ -533,7 +537,7 @@ def save_admin_project(project=None):
         elif not project:
             data["image_url"] = ""
         table = client.table("projects")
-        result = table.update(data).eq("id", project.id).execute() if project else table.insert({**data, 'created_at': datetime.utcnow().isoformat()}).execute()
+        result = table.update(data).eq("id", project.id).execute() if project else table.insert({**data, 'created_at': datetime.now(timezone.utc).isoformat()}).execute()
         if not result.data:
             raise RuntimeError("Supabase did not confirm a written row")
     except (ProjectFormError, CoverValidationError, CoverStorageError) as error:
