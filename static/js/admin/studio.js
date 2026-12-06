@@ -292,53 +292,127 @@
   const reset = tools.querySelector('[data-wallpaper-reset]');
   const status = tools.querySelector('[data-wallpaper-status]');
   const allowed = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const settingsStore = 'appearance';
+  const currentWallpaper = 'wallpaper';
   let displayed = null;
   let revision = 0;
+  let pendingWrite = Promise.resolve();
+  let database;
 
   function announce(text, error = false) {
     status.classList.toggle('sr-only', !error);
     status.textContent = text;
   }
-  function clear() {
-    revision += 1;
+  function isSupported(image) {
+    return Boolean(image && allowed.has(image.type)
+      && image.size > 0 && image.size <= 12 * 1024 * 1024);
+  }
+  function getDatabase() {
+    if (!database) {
+      database = new Promise((resolve, reject) => {
+        const request = window.indexedDB.open('milliardo-studio-settings', 1);
+        request.onupgradeneeded = () => {
+          if (!request.result.objectStoreNames.contains(settingsStore)) {
+            request.result.createObjectStore(settingsStore);
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = request.onblocked = () => reject(request.error || new Error('Settings unavailable'));
+      });
+    }
+    return database;
+  }
+  async function readWallpaper() {
+    const db = await getDatabase();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction(settingsStore, 'readonly').objectStore(settingsStore).get(currentWallpaper);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  function persistWallpaper(image) {
+    const write = pendingWrite.then(async () => {
+      const db = await getDatabase();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(settingsStore, 'readwrite');
+        const settings = tx.objectStore(settingsStore);
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || new Error('Settings unavailable'));
+        if (image) settings.put(image, currentWallpaper);
+        else settings.delete(currentWallpaper);
+      });
+    });
+    pendingWrite = write.catch(() => {});
+    return write;
+  }
+  function resetWallpaper() {
     layer.hidden = reset.hidden = true;
     document.body.classList.remove('studio-wallpaper-on');
     bg.removeAttribute('src');
     if (displayed) URL.revokeObjectURL(displayed);
     displayed = null;
-    announce('Fond d’origine rétabli.');
-    pick.focus();
   }
-
-  tools.hidden = false;
-  pick.addEventListener('click', () => file.click());
-  reset.addEventListener('click', clear);
-  file.addEventListener('change', async () => {
-    const selected = file.files[0];
-    file.value = '';
-    if (!selected) return;
-    const current = ++revision;
-    if (!allowed.has(selected.type) || selected.size > 12 * 1024 * 1024) {
-      announce('Choisis un JPEG, PNG ou WebP de 12 Mo maximum.', true);
-      return;
-    }
-    const link = URL.createObjectURL(selected);
+  async function showWallpaper(image, current) {
+    const link = URL.createObjectURL(image);
     try {
       const probe = new Image();
       probe.src = link;
       await probe.decode();
-      if (current !== revision) return;
+      if (current !== revision) return false;
       bg.classList.toggle('is-portrait', probe.naturalHeight > probe.naturalWidth);
       bg.src = link;
       if (displayed) URL.revokeObjectURL(displayed);
       displayed = link;
       layer.hidden = reset.hidden = false;
       document.body.classList.add('studio-wallpaper-on');
-      announce('Fond de test appliqué dans cet onglet.');
-    } catch {
-      if (current === revision) announce('Impossible de lire cette image.', true);
+      return true;
     } finally {
       if (displayed !== link) URL.revokeObjectURL(link);
     }
+  }
+
+  tools.hidden = false;
+  pick.addEventListener('click', () => file.click());
+  reset.addEventListener('click', async () => {
+    const current = ++revision;
+    resetWallpaper();
+    announce('Fond d’origine rétabli.');
+    pick.focus();
+    try {
+      await persistWallpaper(null);
+    } catch {
+      if (current === revision) announce('Le fond a été masqué, mais le navigateur n’a pas pu effacer le réglage.', true);
+    }
   });
+  file.addEventListener('change', async () => {
+    const selected = file.files[0];
+    file.value = '';
+    if (!selected) return;
+    if (!isSupported(selected)) {
+      announce('Choisis un JPEG, PNG ou WebP de 12 Mo maximum.', true);
+      return;
+    }
+    const current = ++revision;
+    try {
+      if (!await showWallpaper(selected, current)) return;
+    } catch {
+      if (current === revision) announce('Impossible de lire cette image.', true);
+      return;
+    }
+    try {
+      await persistWallpaper(selected);
+      if (current === revision) announce('Fond enregistré dans ce navigateur.');
+    } catch {
+      if (current === revision) announce('Fond appliqué, mais ce navigateur ne l’a pas enregistré.', true);
+    }
+  });
+  void (async () => {
+    const current = revision;
+    try {
+      const image = await readWallpaper();
+      if (current === revision && isSupported(image)) await showWallpaper(image, current);
+    } catch {
+      // When storage is unavailable, the default atmosphere still works.
+    }
+  })();
 })();
