@@ -25,9 +25,11 @@
       <button type="button" class="button chrome-button mobile-close" data-sidebar-close aria-label="Fermer le menu" hidden>×</button>
     </div>
     <nav aria-label="Navigation du studio">
+      <p class="sidebar-group nav-label" aria-hidden="true">Espace de travail</p>
       <a class="sidebar-link" href="{{ url_for('admin_dashboard') }}"{% if request.endpoint == 'admin_dashboard' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span class="nav-label">Projets</span></a>
       <a class="sidebar-link" href="{{ url_for('admin_project_new') }}"{% if request.endpoint == 'admin_project_new' %} aria-current="page"{% endif %}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="nav-label">Nouveau projet</span></a>
       <a class="sidebar-link" href="{{ url_for('admin_dashboard') }}#studio-notifications"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9M10 20h4"/></svg><span class="nav-label">Notifications</span></a>
+      <p class="sidebar-group nav-label" aria-hidden="true">Portfolio</p>
       <a class="sidebar-link" href="{{ url_for('index') }}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6m0-6-9 9m7-1v5H6V7h5"/></svg><span class="nav-label">Site public</span></a>
     </nav>
     <form method="post" action="{{ url_for('admin_logout') }}" class="sidebar-bottom">
@@ -38,9 +40,9 @@
   {% endblock %}
   <div class="studio-workspace">
     {% block workspace_toolbar %}
-    <header class="studio-toolbar">
+    <header class="studio-toolbar glass lens">
       <button type="button" class="button chrome-button lens" data-sidebar-toggle aria-controls="studio-sidebar" aria-expanded="true" aria-label="Replier le menu" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16m-3-10h.1m-.1 4h.1"/></svg></button>
-      <span>Administration <span class="toolbar-breadcrumb" aria-hidden="true">/</span> <strong>Milliardo Studio</strong></span>
+      <div class="toolbar-path"><span>Studio</span><span class="toolbar-breadcrumb" aria-hidden="true">/</span><strong>{{ 'Projet' if request.endpoint in ('admin_project_new', 'admin_project_edit') else 'Projets' }}</strong></div>
       <div class="studio-wallpaper-tools" data-wallpaper-tools hidden>
         <input type="file" accept="image/jpeg,image/png,image/webp" data-wallpaper-file hidden>
         <button type="button" class="button button-muted" data-wallpaper-pick>Changer le fond</button>
