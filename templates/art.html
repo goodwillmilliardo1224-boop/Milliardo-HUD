@@ -1,8 +1,8 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
-{% block title %}Art â€” m!ll!@rd0{% endblock %}
-{% block og_title %}Goodwill â€” Univers Art{% endblock %}
-{% block og_description %}L'univers artistique de Goodwill : design, illustrations et crÃ©ations visuelles.{% endblock %}
+{% block title %}Art — m!ll!@rd0{% endblock %}
+{% block og_title %}Goodwill — Univers Art{% endblock %}
+{% block og_description %}L'univers artistique de Goodwill : design, illustrations et créations visuelles.{% endblock %}
 
 {% block body_class %}universe-art{% endblock %}
 
@@ -18,25 +18,35 @@
     transition: all 0.18s ease;
   }
 
-  /* â”€â”€ Galerie Art dynamique â”€â”€ */
+  /* ── Galerie Art dynamique ── */
   .ar-gallery {
     display: flex;
     flex-wrap: wrap;
     gap: 1.5rem;
     justify-content: center;
-    padding: 3rem 2rem;
+    padding: 3rem clamp(0.75rem, 4vw, 2rem);
+    box-sizing: border-box;
+    width: 100%;
     max-width: 1100px;
     margin: 0 auto;
   }
 
   .ar-card {
     width: 260px;
+    max-width: 100%;
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(17, 17, 17, 0.2);
     border-radius: 12px;
     overflow: hidden;
-    cursor: pointer;
     transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .ar-gallery-status { text-align: center; color: #111; }
+  .ar-card-link {
+    display: inline-block;
+    margin-top: 0.5rem;
+    color: #9A0002;
+    font-size: 0.75rem;
   }
 
   .ar-card:hover {
@@ -104,7 +114,7 @@
     border: 2.5px solid #111111;
     border-radius: 3px 14px 5px 18px / 18px 5px 14px 3px;
     box-shadow: 2px 2px 0px rgba(17,17,17,0.22);
-    filter: url(#pinceau-filter);  /* âœ… fonctionne car SVG est dans le mÃªme document */
+    filter: url(#pinceau-filter);  /* ✅ fonctionne car SVG est dans le même document */
     background: transparent;
     transition:
       border-radius 0.25s ease,
@@ -124,7 +134,7 @@
   .btn-social-pinceau:active::before {
     box-shadow: 1px 1px 0px #111111;
   }
-.ar-title-container { margin-top: 100px; }</style>
+</style>
 {% endblock %}
 
 {% block header %}
@@ -151,7 +161,7 @@
     </defs>
 </svg>
 
-<!-- Curseur personnalisÃ© (Art Page Only) -->
+<!-- Curseur personnalisé (Art Page Only) -->
 <div id="pinceau">
     <img id="img-pinceau" src="{{ url_for('static', filename='img/pin.png') }}" alt="" draggable="false" role="presentation">
 </div>
@@ -159,17 +169,20 @@
 <main class="ar-universe">
     <div class="ar-title-container">
         <div class="art-wrapper">
-            <img class="bleu" src="{{ url_for('static', filename='img/bleu.jpg') }}" alt="Fond bleu univers Art â€” Milliardo">
-            <img class="art"  src="{{ url_for('static', filename='img/titre.png') }}" alt="Milliardo Art â€” titre de l'univers artistique">
+            <img class="bleu" src="{{ url_for('static', filename='img/bleu.jpg') }}" alt="Fond bleu univers Art — Milliardo">
+            <img class="art"  src="{{ url_for('static', filename='img/titre.png') }}" alt="Milliardo Art — titre de l'univers artistique">
         </div>
     </div>
 
     <div class="box-texte">
-        <h1 class="phrase-pinceau" id="typewriter">Contenu en cours de déploiement</h1>
+        <h1 class="phrase-pinceau" id="typewriter">{{ projet.description if projet and projet.description else 'Contenu en cours de déploiement' }}</h1>
     </div>
 
     <!-- Galerie projets dynamique -->
-    <section class="ar-gallery" id="ar-gallery"></section>
+    <section class="ar-gallery" id="ar-gallery" data-projects-url="{{ url_for('api_projects', categorie='art') }}" data-uploads-url="{{ url_for('static', filename='uploads/') }}" aria-label="Projets artistiques" aria-busy="true">
+        <p class="ar-gallery-status" role="status">Chargement des projets…</p>
+    </section>
+    <noscript><p class="ar-gallery-status">Active JavaScript pour afficher les projets.</p></noscript>
 
     <!-- Dock Social (Bas Gauche) -->
     <div class="social-container">
@@ -195,55 +208,9 @@
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/art/cursor.js') }}"></script>
 <script>
-    // Injection du texte dynamique du projet
-    {% if projet and projet.description %}
-    const dynamicArtText = {{ projet.description | tojson }};
-    {% endif %}
-
     document.addEventListener('DOMContentLoaded', () => {
-        if (typeof BrushCursor !== 'undefined') {
-            BrushCursor.init();
-        }
+        if (typeof BrushCursor !== 'undefined') BrushCursor.init();
     });
-
-    // Galerie dynamique â€” projets Art depuis Supabase
-    async function loadArtProjects() {
-        try {
-            const res  = await fetch('/api/projects/art');
-            const data = await res.json();
-            const gallery = document.getElementById('ar-gallery');
-            if (!gallery || data.length === 0) return;
-
-            data.forEach(p => {
-                const tags = p.tech_stack ? p.tech_stack.split(',').map(t => t.trim()) : [];
-                const card = document.createElement('div');
-                card.className = 'ar-card';
-
-                const imgHtml = p.image_url
-                    ? `<img class="ar-card-img" src="/static/uploads/${p.image_url}" alt="${p.title}" />`
-                    : `<div class="ar-card-img-placeholder">ðŸŽ¨</div>`;
-
-                const linkHtml = p.live_url
-                    ? `<a href="${p.live_url}" target="_blank" style="font-size:0.75rem;color:#9A0002;text-decoration:none;display:block;margin-top:0.5rem;">â†’ Voir le projet</a>`
-                    : (p.github_url ? `<a href="${p.github_url}" target="_blank" style="font-size:0.75rem;color:#9A0002;text-decoration:none;display:block;margin-top:0.5rem;">â†’ GitHub</a>` : '');
-
-                card.innerHTML = `
-                    ${imgHtml}
-                    <div class="ar-card-body">
-                        <div class="ar-card-title">${p.title}</div>
-                        <div class="ar-card-desc">${p.description ? p.description.substring(0, 90) + '...' : ''}</div>
-                        <div class="ar-card-tags">${tags.map(t => `<span class="ar-card-tag">${t}</span>`).join('')}</div>
-                        ${linkHtml}
-                    </div>
-                `;
-                gallery.appendChild(card);
-            });
-        } catch(e) {
-            console.warn('Erreur chargement projets art:', e);
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', loadArtProjects);
 </script>
 <script src="{{ url_for('static', filename='js/art/main.js') }}"></script>
 {% endblock %}

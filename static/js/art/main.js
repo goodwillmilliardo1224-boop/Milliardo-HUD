@@ -1,56 +1,123 @@
-// Art Universe - Advanced Typewriter Effect (Improved Space Handling)
-const texte    = (typeof dynamicArtText !== 'undefined') ? dynamicArtText : "Contenu en cours\nde conception...";
-const balise   = document.getElementById("typewriter");
-let index      = 0;
+(() => {
+    'use strict';
 
-// Vitesse de base par type de caractère
-function delai(lettre) {
-    if (lettre === '.')  return 180 + Math.random() * 80;  // pause sur les points
-    if (lettre === ',')  return 150 + Math.random() * 60;
-    if (lettre === ' ')  return 60  + Math.random() * 40;
-    if (lettre === '\n') return 400; // Pause plus longue sur le retour à la ligne
-    // Légère variation aléatoire sur les lettres normales
-    return 80 + Math.random() * 60;
-}
-
-function ecrire() {
-    if (!balise) return;
-
-    if (index >= texte.length) {
-        // Écriture terminée → curseur disparaît doucement
-        balise.classList.add('done');
-        return;
+    function makeNode(tag, className, text) {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
     }
 
-    const lettre = texte.charAt(index);
-
-    if (lettre === '\n') {
-        // Gestion du retour à la ligne forcé
-        const br = document.createElement('br');
-        balise.appendChild(br);
-    } else {
-        const span = document.createElement('span');
-        span.className = 'lettre-flash';
-
-        if (lettre === ' ') {
-            // Espace explicite — assure que word-spacing CSS est respecté
-            span.innerHTML = '&nbsp;';
-            span.style.display = 'inline';
-        } else {
-            span.textContent = lettre;
+    function safeProjectUrl(value) {
+        if (typeof value !== 'string' || !value.trim()) return null;
+        try {
+            const url = new URL(value);
+            return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password
+                ? url.href : null;
+        } catch {
+            return null;
         }
-        balise.appendChild(span);
     }
 
-    index++;
-    setTimeout(ecrire, delai(lettre));
-}
+    function projectCard(project, uploadsUrl) {
+        const title = typeof project.title === 'string' ? project.title : '';
+        const card = makeNode('article', 'ar-card');
+        const filename = project.image_url;
+        if (typeof filename === 'string' && /^[A-Za-z0-9_.-]+$/.test(filename)
+                && filename !== '.' && filename !== '..') {
+            const img = makeNode('img', 'ar-card-img');
+            img.src = uploadsUrl + encodeURIComponent(filename);
+            img.alt = title;
+            img.loading = 'lazy';
+            card.append(img);
+        } else {
+            const placeholder = makeNode('div', 'ar-card-img-placeholder', '🎨');
+            placeholder.setAttribute('aria-hidden', 'true');
+            card.append(placeholder);
+        }
 
-// Initialisation au chargement — attendre la fin de la transition si nécessaire
-document.addEventListener("DOMContentLoaded", () => {
-    if (window.TRANSITION_ACTIVE) {
-        window.addEventListener('transitionDone', () => setTimeout(ecrire, 400), { once: true });
-    } else {
-        setTimeout(ecrire, 400);
+        const body = makeNode('div', 'ar-card-body');
+        body.append(makeNode('h2', 'ar-card-title', title || 'Projet sans titre'));
+        if (typeof project.description === 'string' && project.description) {
+            const description = Array.from(project.description);
+            body.append(makeNode('p', 'ar-card-desc', description.length > 90
+                ? description.slice(0, 90).join('') + '…' : project.description));
+        }
+
+        const tags = typeof project.tech_stack === 'string'
+            ? project.tech_stack.split(',').map(tag => tag.trim()).filter(Boolean) : [];
+        if (tags.length) {
+            const row = makeNode('div', 'ar-card-tags');
+            tags.forEach(tag => row.append(makeNode('span', 'ar-card-tag', tag)));
+            body.append(row);
+        }
+
+        const live = safeProjectUrl(project.live_url);
+        const url = live || safeProjectUrl(project.github_url);
+        if (url) {
+            const link = makeNode('a', 'ar-card-link', live ? 'Voir le projet' : 'Voir sur GitHub');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            body.append(link);
+        }
+        card.append(body);
+        return card;
     }
-});
+
+    async function loadGallery() {
+        const gallery = document.getElementById('ar-gallery');
+        if (!gallery) return;
+        const status = gallery.querySelector('[role="status"]');
+        try {
+            const response = await fetch(gallery.dataset.projectsUrl);
+            if (!response.ok) throw new Error('Galerie indisponible');
+            const projects = await response.json();
+            if (!Array.isArray(projects)) throw new Error('Réponse inattendue');
+            const cards = projects.filter(project => project && typeof project === 'object'
+                && !Array.isArray(project)).map(project => projectCard(project, gallery.dataset.uploadsUrl));
+            if (cards.length) {
+                gallery.replaceChildren(...cards);
+            } else {
+                status.textContent = 'Aucun projet artistique publié pour le moment.';
+            }
+        } catch {
+            status.textContent = 'La galerie est temporairement indisponible. Réessaie plus tard.';
+        } finally {
+            gallery.setAttribute('aria-busy', 'false');
+        }
+    }
+
+    function animateHeading() {
+        const heading = document.getElementById('typewriter');
+        if (!heading || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const text = heading.textContent.trim();
+        if (!text) return;
+        const chars = Array.from(text);
+        const animated = makeNode('span', 'ar-typewriter-text');
+        animated.setAttribute('aria-hidden', 'true');
+        heading.setAttribute('aria-label', text);
+        heading.replaceChildren(animated);
+        let index = 0;
+        function tick() {
+            const char = chars[index++];
+            if (char === '\n') {
+                animated.append(document.createElement('br'));
+            } else {
+                animated.append(makeNode('span', char === ' ' ? '' : 'lettre-flash',
+                    char === ' ' ? '\u00a0' : char));
+            }
+            if (index < chars.length) {
+                setTimeout(tick, char === '\n' ? 250 : /[.,]/.test(char) ? 140 : 55);
+            } else {
+                heading.classList.add('done');
+            }
+        }
+        tick();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        animateHeading();
+        loadGallery();
+    });
+})();

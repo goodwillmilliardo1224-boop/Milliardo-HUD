@@ -260,6 +260,8 @@ def api_projects(categorie):
         return jsonify(projects)
     except Exception as e:
         print(f"⚠️ API projects error: {e}")
+        if cat == 'art':
+            return jsonify(error="art_gallery_unavailable"), 503
         return jsonify([])
 
 @app.route('/')

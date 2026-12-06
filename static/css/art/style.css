@@ -31,13 +31,14 @@ body {
     width: 100%;
     display: flex;
     justify-content: center;
-    margin-bottom: 50px;
+    margin-top: clamp(1.5rem, 8vw, 100px);
+    margin-bottom: clamp(1.5rem, 5vw, 50px);
 }
 
 .art-wrapper {
     position: relative;
-    width: 600px;
-    height: 300px;
+    width: min(600px, 92vw);
+    aspect-ratio: 2 / 1;
 }
 
 /* Couche 1 : image bleue masquée dans la forme des lettres */
@@ -301,3 +302,7 @@ body {
     }
 }
 
+
+@media (prefers-reduced-motion: reduce) {
+    .phrase-pinceau::after { animation: none; content: none; }
+}
