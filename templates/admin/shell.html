@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#000000">
+  <title>{% block title %}Studio{% endblock %} · Milliardo HUD</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin/glass.css') }}">
+  <script src="{{ url_for('static', filename='js/particles.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/admin/studio.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}studio{% endblock %}">
+  <div id="particles-js" data-particles-config="{{ url_for('static', filename='js/particles-config.json') }}" aria-hidden="true"></div>
+  <div class="studio-scanlines" aria-hidden="true"></div>
+  <a class="skip-link" href="#studio-main">Aller au contenu</a>
+  {% block chrome %}
+  <header class="studio-nav glass">
+    <a class="studio-brand" href="{{ url_for('admin_dashboard') }}"><span class="studio-mark" aria-hidden="true">M</span><span>Milliardo<span class="brand-sub">STUDIO</span></span></a>
+    <nav aria-label="Navigation du studio">
+      <a href="{{ url_for('admin_dashboard') }}"{% if request.endpoint == 'admin_dashboard' %} aria-current="page"{% endif %}>Projets</a>
+      <a href="{{ url_for('admin_project_new') }}"{% if request.endpoint == 'admin_project_new' %} aria-current="page"{% endif %}>Nouveau</a>
+      <a href="{{ url_for('index') }}">Site public <span aria-hidden="true">↗</span></a>
+    </nav>
+    <form method="post" action="{{ url_for('admin_logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+      <button class="button button-muted logout" type="submit">Déconnexion</button>
+    </form>
+  </header>
+  {% endblock %}
+  {% block content %}{% endblock %}
+</body>
+</html>

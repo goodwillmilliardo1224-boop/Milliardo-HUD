@@ -1,141 +1,22 @@
-{% extends "base.html" %}
-{% block title %}Admin — Connexion{% endblock %}
-{% block push_js %}{% endblock %}
-
-{% block extra_css %}
-<style>
-  .login-wrapper {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 500;
-    pointer-events: none;
-  }
-
-  .login-card {
-    pointer-events: all;
-    width: 380px;
-    padding: 2.5rem 2rem 2.2rem;
-    border-radius: 40px;
-    position: relative;
-    color: #fff;
-    text-align: center;
-    overflow: hidden;
-
-    background: linear-gradient(
-      160deg,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(255, 255, 255, 0.05) 100%
-    );
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow:
-      0 20px 60px rgba(0, 0, 0, 0.45),
-      inset 0 1px 1px rgba(255, 255, 255, 0.28),
-      inset 0 -1px 1px rgba(0, 0, 0, 0.25);
-  }
-
-  .login-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      120deg,
-      rgba(255, 255, 255, 0.16) 0%,
-      transparent 30%,
-      transparent 70%,
-      rgba(255, 255, 255, 0.07) 100%
-    );
-    pointer-events: none;
-  }
-
-  .login-inner {
-    position: relative;
-    z-index: 1;
-  }
-
-  .login-avatar {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    display: block;
-    margin: 0 auto 2rem;
-  }
-
-  .login-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    margin-bottom: 1.8rem;
-  }
-
-  .login-fields input {
-    width: 100%;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
-    color: #fff;
-    font-size: 0.95rem;
-    padding: 0.5rem 0;
-    outline: none;
-    transition: border-color 0.2s;
-    font-family: 'Oxanium', sans-serif;
-    text-align: left;
-    box-sizing: border-box;
-  }
-
-  .login-fields input::placeholder {
-    color: rgba(255, 255, 255, 0.45);
-  }
-
-  .login-fields input:focus {
-    border-bottom-color: rgba(255, 255, 255, 0.8);
-  }
-
-  .login-btn {
-    width: 100%;
-    padding: 0.75rem;
-    background: #22d3ee;
-    color: #0a0a0f;
-    font-weight: 700;
-    font-size: 0.95rem;
-    border: none;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background 0.2s;
-    font-family: 'Oxanium', sans-serif;
-    letter-spacing: 0.05em;
-  }
-
-  .login-btn:hover {
-    background: #67e8f9;
-  }
-</style>
-{% endblock %}
-
+{% extends "admin/shell.html" %}
+{% block title %}Connexion{% endblock %}
+{% block body_class %}studio studio-login{% endblock %}
+{% block chrome %}{% endblock %}
 {% block content %}
-<div class="login-wrapper">
-  <div class="login-card">
-    <div class="login-inner">
-      <img
-        src="{{ url_for('static', filename='img/login-profil.png') }}"
-        alt="Profil"
-        class="login-avatar"
-      />
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
-        <div class="login-fields">
-          <input type="text" name="username" placeholder="Nom d’utilisateur" autocomplete="username" required />
-          <input type="password" name="password" placeholder="Mot de passe" autocomplete="current-password" required />
-        </div>
-        <button type="submit" class="login-btn">Entrer</button>
-      </form>
-    </div>
-  </div>
-</div>
+<main class="login-wrap" id="studio-main">
+  <section class="glass login-panel">
+    <div class="studio-mark login-mark" aria-hidden="true">M</div>
+    <p class="eyebrow">MILLIARDO STUDIO</p>
+    <h1>Connexion</h1>
+    <p>Ouvre ton espace d’administration.</p>
+    {% include "admin/_messages.html" %}
+    <form method="post" class="login-form">
+      <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+      <label>Nom d’utilisateur<input required name="username" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>Mot de passe<input required type="password" name="password" autocomplete="current-password"></label>
+      <button class="button button-primary" type="submit">Se connecter</button>
+    </form>
+    <a class="back-link" href="{{ url_for('index') }}">← Retour au portfolio</a>
+  </section>
+</main>
 {% endblock %}
