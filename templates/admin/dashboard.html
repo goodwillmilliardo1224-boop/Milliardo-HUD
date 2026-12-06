@@ -1,57 +1,48 @@
 {% extends "admin/shell.html" %}
 {% block title %}Projets{% endblock %}
 {% block content %}
-<main class="studio-wrap studio-dashboard" id="studio-main">
-  {% include "admin/_messages.html" %}
-  <header class="dashboard-heading">
-    <div>
-      <p class="eyebrow">Portfolio</p>
-      <h1 id="dashboard-title">Projets</h1>
-      <p>Gère les projets de tes univers Art, Cyber et Game Dev.</p>
-    </div>
-    {% if not db_message %}<a class="button button-primary" href="{{ url_for('admin_project_new') }}"><span aria-hidden="true">+</span> Nouveau projet</a>{% endif %}
-  </header>
-
-  <section class="dashboard-metrics" aria-label="Vue d’ensemble">
-    <div class="glass dashboard-metric"><span>Total projets</span><strong>{{ '—' if db_message else projects|length }}</strong></div>
-    <div class="glass dashboard-metric"><span>En vedette</span><strong>{{ '—' if db_message else projects|selectattr('featured')|list|length }}</strong></div>
-    <div class="glass dashboard-metric"><span>Univers actifs</span><strong>{{ '—' if db_message else projects|map(attribute='category')|select|unique|list|length }}</strong></div>
-  </section>
-
-  <section class="glass dashboard-library" aria-labelledby="projects-title">
-    <header class="library-toolbar">
-      <div>
-        <h2 id="projects-title">Tous les projets</h2>
-        <span class="studio-db-status{% if db_message %} is-offline{% endif %}"><i aria-hidden="true"></i>{{ 'Base indisponible' if db_message else 'Base connectée' }}</span>
-      </div>
-      {% if not db_message and projects %}
-      <div class="library-controls" data-search-control hidden>
-        <label class="library-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></svg>
-          <span class="sr-only">Rechercher un projet</span><input type="search" data-project-search placeholder="Rechercher…">
-        </label>
-        <label class="library-filter"><span class="sr-only">Filtrer par univers</span>
-          <select data-project-category><option value="">Tous les univers</option><option value="art">Art</option><option value="cybersec">Cyber</option><option value="gamedev">Game Dev</option></select>
-        </label>
-      </div>
-      {% endif %}
-    </header>
-    {% if db_message %}
-    <div class="library-state" role="alert">
-      <span class="library-state-icon" aria-hidden="true">!</span>
-      <h3>Liste indisponible</h3>
-      <p>{{ db_message }}</p>
-      <a class="button button-muted" href="{{ url_for('admin_dashboard') }}">Réessayer</a>
-    </div>
-    {% elif projects %}
-      <div class="project-table-frame">
+<main class="studio-wrap studio-dashboard cms-dashboard{% if action %} has-editor{% endif %}" id="studio-main">
+  <div class="cms-grid">
+    <div class="cms-browser" data-cms-browser>
+      {% if not action %}{% include "admin/_messages.html" %}{% endif %}
+      {% if panel_message %}<p class="glass cms-notice" role="alert">{{ panel_message }}</p>{% endif %}
+      <section class="glass dashboard-library cms-library" aria-labelledby="projects-title">
+        <header class="cms-header">
+          <div>
+            <h1 id="projects-title">Projets</h1>
+            <p>{{ 'Base indisponible' if db_message else ('%s projet%s'|format(projects|length, 's' if projects|length != 1 else '')) }}</p>
+          </div>
+          <a class="button button-primary cms-create" href="{{ url_for('admin_dashboard', new=1, universe=universe or None) }}"><span aria-hidden="true">+</span> Nouveau projet</a>
+        </header>
+        <div class="cms-controls">
+          <nav aria-label="Univers des projets" class="cms-universes">
+            <a href="{{ url_for('admin_dashboard') }}"{% if not universe %} aria-current="page"{% endif %}>Tous</a>
+            {% for key, label in universes.items() %}
+              <a href="{{ url_for('admin_dashboard', universe=key) }}"{% if universe == key %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+          </nav>
+          {% if not db_message and projects %}
+          <label class="library-search cms-search" hidden data-search-control>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m16 16 4 4"/></svg>
+            <span class="sr-only">Rechercher dans les projets</span><input type="search" data-project-search placeholder="Rechercher…">
+          </label>
+          {% endif %}
+        </div>
+        {% if db_message %}
+        <div class="library-state cms-state" role="status">
+          <h2>Les projets ne sont pas accessibles</h2>
+          <p>{{ db_message }}</p>
+          <a class="button button-muted" href="{{ url_for('admin_dashboard', universe=universe or None) }}">Réessayer</a>
+        </div>
+        {% elif projects %}
+        <div class="project-table-frame">
       <table class="project-table">
         <thead><tr><th scope="col">Projet</th><th scope="col">Univers</th><th scope="col">Technologies</th><th scope="col">Actions</th></tr></thead>
         <tbody>
           {% set labels = {'art':'Art', 'cybersec':'Cyber', 'gamedev':'Game Dev'} %}
           {% for p in projects %}
           {% set cover = p.image_url|project_image_src %}
-          <tr data-project data-category="{{ p.category or '' }}">
+          <tr data-project data-category="{{ p.category or '' }}"{% if project and p.id == project.id %} class="is-current"{% endif %}>
             <td>
               <div class="project-cell">
                 <div class="table-cover" aria-hidden="true">
@@ -59,7 +50,7 @@
                   <span{% if cover %} hidden{% endif %}>{{ (p.title or 'M')[:1]|upper }}</span>
                 </div>
                 <div class="project-identity">
-                  <h3 data-project-title>{{ p.title or 'Projet sans titre' }}</h3>
+                  <h3 data-project-title><a href="{{ url_for('admin_dashboard', project=p.id, universe=universe or None) }}"{% if project and p.id == project.id %} aria-current="true"{% endif %}>{{ p.title or 'Projet sans titre' }}</a></h3>
                   <p class="project-description">{{ p.description or 'Aucune description.' }}</p>
                 </div>
               </div>
@@ -68,17 +59,17 @@
             <td><div class="tags">{% for tag in p.tech_list()[:3] %}<span class="pill">{{ tag }}</span>{% else %}<span class="quiet">—</span>{% endfor %}</div></td>
             <td>
               <div class="table-actions">
-                <form method="post" action="{{ url_for('admin_toggle_featured', pid=p.id) }}">
+                <form method="post" action="{{ url_for('admin_toggle_featured', pid=p.id, universe=universe or None) }}">
                   <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
                   <button type="submit" class="button button-muted row-star star{% if p.featured %} starred{% endif %}" aria-pressed="{{ 'true' if p.featured else 'false' }}" aria-label="Mettre en vedette : {{ p.title }}"><span aria-hidden="true">{{ '★' if p.featured else '☆' }}</span></button>
                 </form>
-                <a class="row-edit" href="{{ url_for('admin_project_edit', pid=p.id) }}">Modifier</a>
+                <a class="row-edit" href="{{ url_for('admin_dashboard', project=p.id, universe=universe or None) }}">Modifier</a>
                 <details class="row-more">
                   <summary aria-label="Autres actions pour {{ p.title or 'ce projet' }}"><span aria-hidden="true">···</span></summary>
                   <div class="row-more-actions">
                 {% if p.live_url|project_http_url %}<a class="button button-muted" href="{{ p.live_url|project_http_url }}" target="_blank" rel="noopener noreferrer">Site ↗</a>{% endif %}
                 {% if p.github_url|project_http_url %}<a class="button button-muted" href="{{ p.github_url|project_http_url }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>{% endif %}
-                <form method="post" action="{{ url_for('admin_project_delete', pid=p.id) }}" data-delete-form>
+                <form method="post" action="{{ url_for('admin_project_delete', pid=p.id, universe=universe or None) }}" data-delete-form>
                   <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
                   <button type="submit" class="button button-danger">Supprimer</button>
                 </form>
@@ -90,17 +81,16 @@
           {% endfor %}
         </tbody>
       </table>
-      </div>
-      <p class="library-state" data-no-results role="status" hidden>Aucun projet ne correspond à ces filtres.</p>
-    {% else %}
-    <div class="library-state">
-      <span class="library-state-icon" aria-hidden="true">+</span>
-      <h3>Aucun projet pour l’instant</h3>
-      <p>Ajoute ton premier projet à l’un de tes univers.</p>
-    </div>
-    {% endif %}
-  </section>
-  {% if not db_message %}
+        </div>
+        <p class="library-state" data-no-results role="status" hidden>Aucun projet ne correspond à cette recherche.</p>
+        {% else %}
+        <div class="library-state cms-state">
+          <h2>{{ 'Aucun projet dans cet univers' if universe else 'Aucun projet pour l’instant' }}</h2>
+          <p>{{ 'Utilise « Nouveau projet » pour ajouter le premier.' if not universe else 'Choisis un autre univers ou ajoute un projet ici.' }}</p>
+        </div>
+        {% endif %}
+      </section>
+      {% if not db_message %}
   <details class="glass tools-panel" id="studio-notifications">
     <summary>Notifications aux abonnés</summary>
     <form method="post" action="{{ url_for('admin_notify') }}" class="notification-form" data-notify-url="{{ url_for('admin_notify') }}">
@@ -111,6 +101,31 @@
       <p data-notify-status role="status"></p>
     </form>
   </details>
-  {% endif %}
+      {% endif %}
+    </div>
+
+    {% if action %}
+    {% set editor_in_workspace = true %}
+    {% if action == 'Modifier' %}
+      {% set editor_submit_url = url_for('admin_project_edit', pid=project.id, view='workspace', universe=universe or None) %}
+    {% else %}
+      {% set editor_submit_url = url_for('admin_project_new', view='workspace', universe=universe or None) %}
+    {% endif %}
+    <aside class="glass cms-editor" aria-labelledby="cms-editor-title" data-cms-editor>
+      <header class="cms-editor-header">
+        <div>
+          <p class="eyebrow">{{ 'Fiche projet' if action == 'Modifier' else 'Bibliothèque' }}</p>
+          <h2 id="cms-editor-title">{{ (project.title or 'Modifier le projet') if action == 'Modifier' else 'Nouveau projet' }}</h2>
+        </div>
+        <a class="button button-muted cms-editor-close" href="{{ url_for('admin_dashboard', universe=universe or None) }}" aria-label="Fermer la fiche" data-editor-close><span aria-hidden="true">×</span></a>
+      </header>
+      <div class="cms-editor-inner">
+        {% include "admin/_messages.html" %}
+        {% if db_message %}<p class="cms-notice" role="status">Tu peux consulter les champs. L’enregistrement est désactivé tant que Supabase est indisponible.</p>{% endif %}
+        {% include "admin/_project_fields.html" %}
+      </div>
+    </aside>
+    {% endif %}
+  </div>
 </main>
 {% endblock %}

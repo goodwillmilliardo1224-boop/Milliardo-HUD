@@ -507,19 +507,57 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
-@app.route("/admin")
-@login_required
-def admin_dashboard():
+ADMIN_PROJECT_UNIVERSES = {
+    "art": "Art",
+    "cybersec": "Cyber",
+    "gamedev": "Game Dev",
+}
+
+
+def active_admin_universe():
+    universe = request.args.get("universe", "")
+    return universe if universe in ADMIN_PROJECT_UNIVERSES else ""
+
+
+def render_admin_workspace(*, draft=None, editor_action=None, status=200):
+    universe = active_admin_universe()
+    editing_id = request.args.get("project", "")[:64]
+    adding = request.args.get("new") == "1"
+    db_message = None
+    panel_message = None
+    projects = []
     try:
         projects = get_projects(strict=True)
     except Exception:
-        db_message = ("Impossible de lire la table projects. Vérifie le projet Supabase, la table et les droits."
-                      if supabase is not None else
-                      "Connexion Supabase non configurée. Vérifie l’URL et la clé serveur dans Vercel.")
-        return render_template("admin/dashboard.html", projects=[], db_message=db_message,
-                               image_bucket=PROJECT_IMAGES_BUCKET), 503
-    return render_template("admin/dashboard.html", projects=projects, db_message=None,
-                           image_bucket=PROJECT_IMAGES_BUCKET)
+        db_message = ("Impossible de lire la table projects dans Supabase."
+                      if supabase is not None else "La connexion Supabase n’est pas encore configurée sur cet aperçu.")
+        if status == 200:
+            status = 503
+
+    project = draft
+    if editor_action is None:
+        if adding:
+            editor_action = "Ajouter"
+        elif editing_id and not db_message:
+            project = next((p for p in projects if str(p.id) == editing_id), None)
+            if project is None:
+                panel_message = "Ce projet n’est plus disponible."
+                status = 404
+            else:
+                editor_action = "Modifier"
+
+    rows = [p for p in projects if p.category == universe] if universe else projects
+    return render_template(
+        "admin/dashboard.html", projects=rows, project=project, action=editor_action,
+        universe=universe, universes=ADMIN_PROJECT_UNIVERSES, db_message=db_message,
+        panel_message=panel_message, image_bucket=PROJECT_IMAGES_BUCKET,
+    ), status
+
+
+@app.route("/admin")
+@login_required
+def admin_dashboard():
+    return render_admin_workspace()
 
 
 def read_admin_project(pid):
@@ -567,15 +605,21 @@ def save_admin_project(project=None):
     except (ProjectFormError, CoverValidationError, CoverStorageError) as error:
         flash(str(error), "error")
         status = 503 if isinstance(error, CoverStorageError) else 400
+        if request.args.get("view") == "workspace":
+            return render_admin_workspace(draft=draft, editor_action=action, status=status)
         return render_template("admin/project_form.html", project=draft, action=action), status
     except Exception as error:
         app.logger.warning("Project write unavailable (%s)", type(error).__name__)
         flash("Enregistrement non confirmé par Supabase. Vérifie la liste avant de réessayer.", "error")
+        if request.args.get("view") == "workspace":
+            return render_admin_workspace(draft=draft, editor_action=action, status=503)
         return render_template("admin/project_form.html", project=draft, action=action), 503
     flash("Projet modifié." if project else "Projet ajouté.", "success")
     if not project:
         send_push_to_all(title="Nouveau projet sur Milliardo HUD !",
                          body=f"{data['title']} vient d’être ajouté.")
+    if request.args.get("view") == "workspace":
+        return redirect(url_for("admin_dashboard", universe=active_admin_universe() or None))
     return redirect(url_for("admin_dashboard"))
 
 
@@ -607,7 +651,7 @@ def admin_project_delete(pid):
         flash("Projet supprimé.", "success")
     except Exception:
         flash("Suppression non confirmée par Supabase.", "error")
-    return redirect(url_for("admin_dashboard"))
+    return redirect(url_for("admin_dashboard", universe=active_admin_universe() or None))
 
 
 @app.route("/admin/project/<project_id:pid>/toggle-featured", methods=["POST"])
@@ -624,7 +668,7 @@ def admin_toggle_featured(pid):
                 raise RuntimeError("Supabase did not confirm update")
     except Exception:
         flash("Changement de statut non confirmé par Supabase.", "error")
-    return redirect(url_for("admin_dashboard"))
+    return redirect(url_for("admin_dashboard", universe=active_admin_universe() or None))
 
 # ── NOTIFICATIONS PUSH ──
 

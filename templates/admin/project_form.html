@@ -11,55 +11,6 @@
     </div>
     <a class="button button-muted" href="{{ url_for('admin_dashboard') }}">← Mes projets</a>
   </header>
-  <form method="post" enctype="multipart/form-data" class="editor-form">
-    <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
-    <div class="editor-layout">
-      <div class="editor-column">
-        <section class="glass panel" aria-labelledby="project-info">
-          <h2 id="project-info">Informations</h2>
-          <div class="field-grid">
-            <label class="full">Titre du projet<input required name="title" value="{{ (project.title or '') if project else '' }}" placeholder="Nom de ton projet"></label>
-            <label class="full">Description<textarea required name="description" rows="5" placeholder="Décris ce que tu as créé">{{ (project.description or '') if project else '' }}</textarea></label>
-            <label>Univers<select required name="category">
-              <option value="">Choisir un univers</option>
-              {% for key, name in [('art','Art'), ('cybersec','Cyber'), ('gamedev','Game Dev')] %}
-              <option value="{{ key }}"{% if project and project.category == key %} selected{% endif %}>{{ name }}</option>
-              {% endfor %}
-            </select></label>
-            <label>Technologies<input name="tech_stack" value="{{ (project.tech_stack or '') if project else '' }}" placeholder="Python, Flask, CSS"></label>
-          </div>
-        </section>
-        <section class="glass panel" aria-labelledby="project-links">
-          <h2 id="project-links">Liens du projet</h2>
-          <div class="field-grid">
-            <label>GitHub<input type="url" name="github_url" value="{{ (project.github_url or '') if project else '' }}" placeholder="https://github.com/…"></label>
-            <label>Site en ligne<input type="url" name="live_url" value="{{ (project.live_url or '') if project else '' }}" placeholder="https://…"></label>
-            <label class="full">Bande-annonce<input type="url" name="trailer_url" value="{{ (project.trailer_url or '') if project else '' }}" placeholder="https://…"></label>
-          </div>
-        </section>
-      </div>
-      <div class="editor-column">
-        <section class="glass panel" aria-labelledby="project-image">
-          <h2 id="project-image">Couverture</h2>
-          {% set cover = (project.image_url|project_image_src) if project else '' %}
-          <div class="upload-preview">
-            <img id="coverPreview" alt="Aperçu de la couverture"{% if cover %} src="{{ cover }}" data-original-src="{{ cover }}"{% else %} hidden{% endif %}>
-            <span data-cover-placeholder{% if cover %} hidden{% endif %}>Pas d’image sélectionnée</span>
-          </div>
-          <label>Sélectionner une image<input type="file" name="image_file" accept="image/png,image/jpeg,image/gif" data-cover-input aria-describedby="image-hint"></label>
-          <p class="field-hint" id="image-hint">PNG, JPG ou GIF · 3 Mio max. Stockée dans Supabase.</p>
-          <p class="field-hint" data-image-status role="status"></p>
-        </section>
-        <section class="glass panel" aria-labelledby="project-feature">
-          <h2 id="project-feature">Visibilité</h2>
-          <label class="check-row"><input type="checkbox" name="featured"{% if project and project.featured %} checked{% endif %}>Mettre le projet en vedette</label>
-        </section>
-      </div>
-    </div>
-    <div class="glass editor-actions">
-      <a class="button button-muted" href="{{ url_for('admin_dashboard') }}">Annuler</a>
-      <button class="button button-primary" type="submit">{{ 'Enregistrer' if action == 'Modifier' else 'Ajouter le projet' }}</button>
-    </div>
-  </form>
+  {% include "admin/_project_fields.html" %}
 </main>
 {% endblock %}

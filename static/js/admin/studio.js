@@ -117,7 +117,7 @@
     const context = field.getContext('2d');
     if (!context) return;
 
-    const surfaces = [...document.querySelectorAll('.studio-sidebar.lens,.studio-toolbar.lens,.dashboard-metric,.dashboard-library,.login-panel,.editor-panel,.tools-panel')];
+    const surfaces = [...document.querySelectorAll('.studio-sidebar.lens,.studio-toolbar.lens,.dashboard-library,.cms-editor,.login-panel,.editor-panel,.tools-panel')];
     surfaces.forEach((surface, index) => {
       const id = 'studio-optical-' + index;
       const filter = svgNode('filter',{id,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',
@@ -188,8 +188,14 @@
       }
       noResults.hidden = visible > 0;
     };
-    search.addEventListener('input', applyFilters);
+    const storageKey = 'milliardo-studio-project-search';
+    try { search.value = sessionStorage.getItem(storageKey) || ''; } catch {}
+    search.addEventListener('input', () => {
+      try { sessionStorage.setItem(storageKey, search.value); } catch {}
+      applyFilters();
+    });
     category?.addEventListener('change', applyFilters);
+    applyFilters();
   }
   const actionMenus = [...document.querySelectorAll('.row-more')];
   for (const menu of actionMenus) {
@@ -217,6 +223,52 @@
       if (!window.confirm('Supprimer définitivement ce projet ?')) event.preventDefault();
     });
   });
+  const cmsEditor = document.querySelector('[data-cms-editor]');
+  const cmsBrowser = document.querySelector('[data-cms-browser]');
+  const workspaceEditorForm = document.querySelector('[data-workspace-editor-form]');
+  if (cmsEditor && cmsBrowser && workspaceEditorForm) {
+    const fullScreen = window.matchMedia('(max-width: 1100px)');
+    const close = cmsEditor.querySelector('[data-editor-close]');
+    const chrome = document.querySelector('.studio-toolbar');
+    let dirty = false;
+    const updateEditorMode = () => {
+      const modal = fullScreen.matches;
+      cmsBrowser.inert = modal;
+      if (chrome) chrome.inert = modal;
+      document.body.classList.toggle('cms-editor-modal', modal);
+      if (modal) {
+        cmsEditor.setAttribute('role','dialog');
+        cmsEditor.setAttribute('aria-modal','true');
+        if (!cmsEditor.contains(document.activeElement)) close.focus();
+      } else {
+        cmsEditor.removeAttribute('role');
+        cmsEditor.removeAttribute('aria-modal');
+      }
+    };
+    fullScreen.addEventListener('change', updateEditorMode);
+    updateEditorMode();
+    workspaceEditorForm.addEventListener('input', () => { dirty = true; });
+    workspaceEditorForm.addEventListener('change', () => { dirty = true; });
+    workspaceEditorForm.addEventListener('submit', () => { dirty = false; });
+    window.addEventListener('beforeunload', event => {
+      if (!dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    cmsEditor.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && fullScreen.matches) {
+        event.preventDefault();
+        close.click();
+      }
+      if (event.key !== 'Tab' || !fullScreen.matches) return;
+      const focusable = [...cmsEditor.querySelectorAll('a[href],input:not([type=hidden]):not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(:disabled)')];
+      const first = focusable[0], last = focusable.at(-1);
+      if ((event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    });
+  }
   const cover = document.querySelector('[data-cover-input]');
   const preview = document.getElementById('coverPreview');
   const placeholder = document.querySelector('[data-cover-placeholder]');
