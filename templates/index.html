@@ -72,9 +72,9 @@
               {% if projet.image %}
                 {# Ancien système JSON #}
                 <img src="{{ url_for('static', filename=projet.image) }}" alt="{{ projet.titre }}"/>
-              {% elif projet.image_url %}
+              {% elif projet.image_url|project_image_src %}
                 {# Nouveau système DB avec upload #}
-                <img src="{{ url_for('static', filename='uploads/' + projet.image_url) }}" alt="{{ projet.title }}"/>
+                <img src="{{ projet.image_url|project_image_src }}" alt="{{ projet.title }}"/>
               {% else %}
                 <img src="{{ url_for('static', filename='img/cyber.jpg') }}" alt="Projet portfolio Milliardo"/>
               {% endif %}

@@ -1,6 +1,6 @@
 <div class="project-card">
-  {% if p.image_url %}
-    <img class="card-img" src="{{ url_for('static', filename='uploads/' + p.image_url) }}" alt="{{ p.title }}" onerror="this.style.display='none'" />
+  {% if p.image_url|project_image_src %}
+    <img class="card-img" src="{{ p.image_url|project_image_src }}" alt="{{ p.title }}" onerror="this.style.display='none'" />
   {% else %}
     <div class="card-img-placeholder">🚀</div>
   {% endif %}

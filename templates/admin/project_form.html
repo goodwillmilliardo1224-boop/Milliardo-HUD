@@ -150,18 +150,22 @@
   <a href="{{ url_for('admin_project_new') }}">➕ Nouveau projet</a>
   <a href="{{ url_for('index') }}" target="_blank">🌐 Voir le site</a>
   <div class="sidebar-spacer"></div>
-  <a href="{{ url_for('admin_logout') }}" style="color:var(--error)">🚪 Déconnexion</a>
+  <form method="post" action="{{ url_for('admin_logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
+    <button type="submit" class="btn btn-ghost">🚪 Déconnexion</button>
+  </form>
 </nav>
 
 <div class="layout">
   <main class="main">
     <div class="page-header">
       <h1 class="page-title">{{ action }} un projet</h1>
-      <p class="page-sub">{% if project %}Modification de « {{ project.title }} »{% else %}Remplis les champs ci-dessous{% endif %}</p>
+      <p class="page-sub">{% if action == 'Modifier' %}Modification de « {{ project.title }} »{% else %}Remplis les champs ci-dessous{% endif %}</p>
     </div>
 
     <div class="form-card">
       <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
         <div class="form-grid">
 
           <div class="section-title">📋 Informations principales</div>
@@ -209,22 +213,28 @@
                    value="{{ project.live_url if project else '' }}" />
           </div>
 
+          <div class="field">
+            <label>URL de la bande-annonce</label>
+            <input type="url" name="trailer_url" placeholder="https://…" value="{{ project.trailer_url if project else '' }}" />
+          </div>
+
           <div class="section-title">🖼️ Image</div>
 
           <div class="field form-full">
             <label>Image de couverture</label>
-            <input type="file" name="image_file" id="imageFile" accept="image/*"
+            <input type="file" name="image_file" id="imageFile" accept="image/png,image/jpeg,image/gif"
                    onchange="previewLocalImage(this)" />
-            {% if project and project.image_url %}
+            {% set current_image = (project.image_url|project_image_src) if project else '' %}
+            {% if current_image %}
             <div style="margin-top: 10px;">
               <p style="font-size: 0.8rem; color: var(--admin-muted); margin-bottom: 5px;">Image actuelle :</p>
               <img id="imgPreview" class="preview-img" style="display: block;"
-                   src="{{ url_for('static', filename='uploads/' + project.image_url) }}" alt="Aperçu" />
+                   src="{{ current_image }}" alt="Aperçu" />
             </div>
             {% else %}
             <img id="imgPreview" class="preview-img" alt="Aperçu" />
             {% endif %}
-            <span class="field-hint">Formats acceptés : PNG, JPG, JPEG, GIF</span>
+            <span class="field-hint">PNG, JPG ou GIF · 3 Mio max. L’image sera stockée dans Supabase.</span>
           </div>
 
           <div class="section-title">⭐ Options</div>
@@ -239,7 +249,7 @@
 
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">
-            {% if project %}✅ Enregistrer{% else %}➕ Ajouter{% endif %}
+            {% if action == 'Modifier' %}✅ Enregistrer{% else %}➕ Ajouter{% endif %}
           </button>
           <a href="{{ url_for('admin_dashboard') }}" class="btn btn-ghost">Annuler</a>
         </div>

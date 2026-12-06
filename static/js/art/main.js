@@ -19,14 +19,13 @@
         }
     }
 
-    function projectCard(project, uploadsUrl) {
+    function projectCard(project) {
         const title = typeof project.title === 'string' ? project.title : '';
         const card = makeNode('article', 'ar-card');
-        const filename = project.image_url;
-        if (typeof filename === 'string' && /^[A-Za-z0-9_.-]+$/.test(filename)
-                && filename !== '.' && filename !== '..') {
+        const imageSrc = project.image_src;
+        if (typeof imageSrc === 'string' && /^\/(?:media\/projets|static\/uploads)\/[A-Za-z0-9_.-]+$/.test(imageSrc)) {
             const img = makeNode('img', 'ar-card-img');
-            img.src = uploadsUrl + encodeURIComponent(filename);
+            img.src = imageSrc;
             img.alt = title;
             img.loading = 'lazy';
             card.append(img);
@@ -75,7 +74,7 @@
             const projects = await response.json();
             if (!Array.isArray(projects)) throw new Error('Réponse inattendue');
             const cards = projects.filter(project => project && typeof project === 'object'
-                && !Array.isArray(project)).map(project => projectCard(project, gallery.dataset.uploadsUrl));
+                && !Array.isArray(project)).map(projectCard);
             if (cards.length) {
                 gallery.replaceChildren(...cards);
             } else {

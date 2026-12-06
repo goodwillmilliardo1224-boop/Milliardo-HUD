@@ -48,3 +48,12 @@ Portfolio interactif et immersif inspiré des terminaux Linux et des interfaces 
 
 ## 🛡️ Sécurité
 Projet réalisé dans le cadre d'un cursus en Cybersécurité. Focus sur la gestion sécurisée des clés API et la validation des entrées.
+
+
+## Administration et Supabase
+
+- Définir `SUPABASE_URL`, et côté serveur uniquement une clé **renouvelée** `SUPABASE_SECRET_KEY` (le nom historique `SUPABASE_KEY` reste compatible). L’URL et la clé doivent provenir du même projet. Ne jamais mettre la clé dans Git, le navigateur ou le code client.
+- Les routes admin utilisent la table existante `public.projects` et le champ texte `image_url`. Aucun changement de schéma n’est requis si ces champs existent déjà. Le tableau de bord distingue une table vide d’une lecture en échec.
+- Dans Supabase Storage, créer un bucket public nommé `project-images` (ou définir `SUPABASE_PROJECT_IMAGES_BUCKET` côté serveur), réservé aux couvertures destinées à être publiques. Limiter les types à PNG, JPEG et GIF, avec une taille maximale de 3 Mio. Ne pas autoriser les écritures anonymes. La clé secrète serveur doit rester derrière les routes admin.
+- Une nouvelle couverture est enregistrée dans Storage avec un nom unique; `image_url` conserve sa référence, pas le fichier. Les anciens noms de fichiers restent pris en charge si leurs fichiers existent encore. Si une ancienne couverture n’existe que sur un PC, la resélectionner dans le formulaire de modification, sans recréer la ligne. Les anciens objets Storage ne sont pas supprimés automatiquement lors d’une édition ou d’une suppression du projet : après vérification des références, les retirer manuellement si nécessaire.
+- Valider d’abord sur un projet Supabase de test et les variables d’environnement **Preview** de Vercel : connexion au tableau de bord, création sans couverture, création avec une image, affichage sur la page publique Art ou Cyber et remplacement d’une image. Le formulaire vérifie l’image et la base séparément; ne pas élargir les permissions anonymes pour masquer une erreur.

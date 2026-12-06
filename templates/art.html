@@ -179,7 +179,7 @@
     </div>
 
     <!-- Galerie projets dynamique -->
-    <section class="ar-gallery" id="ar-gallery" data-projects-url="{{ url_for('api_projects', categorie='art') }}" data-uploads-url="{{ url_for('static', filename='uploads/') }}" aria-label="Projets artistiques" aria-busy="true">
+    <section class="ar-gallery" id="ar-gallery" data-projects-url="{{ url_for('api_projects', categorie='art') }}" aria-label="Projets artistiques" aria-busy="true">
         <p class="ar-gallery-status" role="status">Chargement des projets…</p>
     </section>
     <noscript><p class="ar-gallery-status">Active JavaScript pour afficher les projets.</p></noscript>

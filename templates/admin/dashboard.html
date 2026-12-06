@@ -177,15 +177,30 @@
   <a href="{{ url_for('admin_project_new') }}">➕ Nouveau projet</a>
   <a href="{{ url_for('index') }}" target="_blank">🌐 Voir le site</a>
   <div class="sidebar-spacer"></div>
-  <a href="{{ url_for('admin_logout') }}" style="color:var(--error)">🚪 Déconnexion</a>
+  <form method="post" action="{{ url_for('admin_logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
+    <button type="submit" class="btn btn-ghost">🚪 Déconnexion</button>
+  </form>
 </nav>
 
 <div class="layout">
   <main class="main">
     <div class="page-header">
-      <h1 class="page-title">Mes projets</h1>
+      <div>
+        <h1 class="page-title">Mes projets</h1>
+        <p>Ajoute, modifie et organise les projets visibles dans ton portfolio.</p>
+      </div>
+      <a href="{{ url_for('admin_project_new') }}" class="btn btn-primary">➕ Nouveau projet</a>
     </div>
 
+    {% if db_message %}
+    <div class="card empty-state" role="alert">
+      <p><strong>Supabase indisponible</strong></p>
+      <p>{{ db_message }}</p>
+      <a href="{{ url_for('admin_dashboard') }}" class="btn btn-ghost">Réessayer</a>
+    </div>
+    {% else %}
+    <p role="status">Base de données : projets chargés depuis Supabase. Stockage des nouvelles images : <code>{{ image_bucket }}</code>.</p>
     <!-- Stats -->
     <div class="stats-bar">
       <div class="stat">
@@ -200,13 +215,13 @@
         <div class="stat-val">{{ projects|map(attribute='category')|select|unique|list|length }}</div>
         <div class="stat-label">Catégories</div>
       </div>
-      <div class="stat" style="cursor:pointer" onclick="sendPush()">
-        <div class="stat-val">🔔</div>
-        <div class="stat-label">Notifier les abonnés</div>
-      </div>
+      <button type="button" class="stat" onclick="sendPush()">
+        <span class="stat-val">🔔</span>
+        <span class="stat-label">Notifier les abonnés</span>
+      </button>
     </div>
 
-    <div class="card">
+    <div class="card" style="overflow-x:auto">
       {% if projects %}
       <table>
         <thead>
@@ -238,6 +253,7 @@
             </td>
             <td>
               <form method="POST" action="{{ url_for('admin_toggle_featured', pid=p.id) }}" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
                 <button type="submit" class="badge {% if p.featured %}badge-featured{% else %}badge-tech{% endif %}" style="cursor:pointer;border:none;background:{% if p.featured %}rgba(249,115,22,.15){% else %}rgba(124,106,247,.12){% endif %}">
                   {% if p.featured %}⭐ Vedette{% else %}☆ Normal{% endif %}
                 </button>
@@ -246,14 +262,15 @@
             <td>
               <div class="actions">
                 {% if p.live_url %}
-                  <a href="{{ p.live_url }}" target="_blank" class="btn btn-ghost" title="Voir le projet">🌐</a>
+                  <a href="{{ p.live_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="Voir le projet">🌐</a>
                 {% endif %}
                 {% if p.github_url %}
-                  <a href="{{ p.github_url }}" target="_blank" class="btn btn-ghost" title="GitHub">🐙</a>
+                  <a href="{{ p.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" title="GitHub">🐙</a>
                 {% endif %}
                 <a href="{{ url_for('admin_project_edit', pid=p.id) }}" class="btn btn-warning">✏️ Modifier</a>
                 <form method="POST" action="{{ url_for('admin_project_delete', pid=p.id) }}"
-                      onsubmit="return confirm('Supprimer « {{ p.title }} » ? Cette action est irréversible.')">
+                      onsubmit="return confirm('Supprimer ce projet ? Cette action est irréversible.')">
+                  <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
                   <button type="submit" class="btn btn-danger">🗑️ Supprimer</button>
                 </form>
               </div>
@@ -270,6 +287,7 @@
       </div>
       {% endif %}
     </div>
+    {% endif %}
   </main>
 </div>
 {% endblock %}
@@ -293,7 +311,7 @@
     try {
       const res = await fetch('/admin/notify', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': {{ admin_csrf_token()|tojson }} },
         body: JSON.stringify({ title, body })
       });
       const data = await res.json();

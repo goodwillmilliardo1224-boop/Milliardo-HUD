@@ -1,5 +1,13 @@
 import json
 import os
+import hmac
+import io
+import re
+import secrets
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from PIL import Image, UnidentifiedImageError
 from datetime import datetime
 from functools import wraps
 
@@ -10,36 +18,9 @@ from dotenv import load_dotenv
 from flask_mail import Mail, Message
 from pywebpush import webpush, WebPushException
 from supabase import create_client, Client
-from werkzeug.utils import secure_filename
 
 # Chargement des variables d'environnement depuis .env
 load_dotenv()
-
-
-def generate_timestamped_filename(original_filename):
-    """Génère un nom de fichier avec horodatage pour éviter les conflits"""
-    if not original_filename:
-        return None
-    secure_name = secure_filename(original_filename)
-    return f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{secure_name}"
-
-
-def handle_file_upload(file, old_filename=None):
-    """Gère l'upload d'un fichier et retourne le nouveau nom de fichier
-    Supprime l'ancien fichier si spécifié"""
-    if not file or not allowed_file(file.filename):
-        return None
-    
-    # Supprimer l'ancien fichier si spécifié
-    if old_filename:
-        old_path = os.path.join(app.config['UPLOAD_FOLDER'], old_filename)
-        if os.path.exists(old_path):
-            os.remove(old_path)
-    
-    # Générer et sauvegarder le nouveau fichier
-    filename = generate_timestamped_filename(file.filename)
-    file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
-    return filename
 
 
 def normalize_domaine(domaine):
@@ -58,6 +39,8 @@ def get_project_from_json(domaine, search_domaine):
     return next((p for p in projets_json if p.get('domaine') == search_domaine or p.get('domaine') == domaine), None)
 
 app = Flask(__name__)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")))
 app.secret_key = os.environ.get("SECRET_KEY")
 if not app.secret_key:
     raise ValueError("❌ SECRET_KEY doit être défini dans .env")
@@ -68,28 +51,90 @@ from image_optimizer import get_optimized_image
 def optimize_filter(filename):
     return get_optimized_image(filename)
 
-# ── CONFIGURATION UPLOAD ──
-UPLOAD_FOLDER = 'static/uploads'
-ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-# Création du dossier uniquement en local (Vercel = filesystem read-only)
-try:
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-except OSError:
+# ── SUPABASE ET COUVERTURES ──
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = (os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+                or os.environ.get("SUPABASE_KEY", "").strip())
+PROJECT_IMAGES_BUCKET = os.environ.get("SUPABASE_PROJECT_IMAGES_BUCKET", "project-images").strip()
+COVER_REFERENCE = re.compile(r"covers/[a-f0-9]{32}\.(?:png|jpg|gif)\Z")
+LEGACY_IMAGE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:png|jpe?g|gif|webp)\Z", re.IGNORECASE)
+BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}\Z")
+MAX_COVER_BYTES = 3 * 1024 * 1024
+IMAGE_FORMATS = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "GIF": ("gif", "image/gif")}
+
+supabase: Client | None = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception as error:
+        app.logger.error("Supabase initialization failed (%s)", type(error).__name__)
+
+
+def require_supabase():
+    if supabase is None:
+        raise RuntimeError("Supabase non configuré")
+    return supabase
+
+
+@app.template_filter("project_image_src")
+def project_image_src(reference):
+    if not isinstance(reference, str):
+        return ""
+    if COVER_REFERENCE.fullmatch(reference):
+        if supabase is None or not BUCKET_NAME.fullmatch(PROJECT_IMAGES_BUCKET):
+            return ""
+        return url_for("project_cover", name=reference.split("/", 1)[1])
+    if LEGACY_IMAGE.fullmatch(reference):
+        return url_for("static", filename="uploads/" + reference)
+    return ""
+
+
+@app.route("/media/projets/<name>")
+def project_cover(name):
+    reference = "covers/" + name
+    if not COVER_REFERENCE.fullmatch(reference):
+        abort(404)
+    if supabase is None or not BUCKET_NAME.fullmatch(PROJECT_IMAGES_BUCKET):
+        abort(503)
+    url = supabase.storage.from_(PROJECT_IMAGES_BUCKET).get_public_url(reference)
+    return redirect(url)
+
+
+class CoverValidationError(ValueError):
     pass
 
-def allowed_file(filename):
-    return '.' in filename and \
-           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-# ── CONFIGURATION SUPABASE (SDK) ──
-SUPABASE_URL = os.environ.get("SUPABASE_URL")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
+class CoverStorageError(RuntimeError):
+    pass
 
-if not SUPABASE_URL or not SUPABASE_KEY:
-    raise ValueError("❌ SUPABASE_URL et SUPABASE_KEY doivent être définis dans .env")
 
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+def upload_project_cover(file):
+    if not file or not file.filename:
+        return None
+    data = file.read(MAX_COVER_BYTES + 1)
+    if not data or len(data) > MAX_COVER_BYTES:
+        raise CoverValidationError("L’image doit peser moins de 3 Mio.")
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image_type = IMAGE_FORMATS.get(image.format)
+            if not image_type or image.width * image.height > 12_000_000:
+                raise CoverValidationError("Utilise une image PNG, JPG ou GIF de 12 mégapixels maximum.")
+            image.verify()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError) as error:
+        raise CoverValidationError("Image illisible. Essaie un autre fichier PNG, JPG ou GIF.") from error
+    suffix, mime_type = image_type
+    reference = f"covers/{uuid4().hex}.{suffix}"
+    try:
+        if not BUCKET_NAME.fullmatch(PROJECT_IMAGES_BUCKET):
+            raise RuntimeError("Bucket name not configured")
+        require_supabase().storage.from_(PROJECT_IMAGES_BUCKET).upload(
+            path=reference, file=data, file_options={"content-type": mime_type, "cache-control": "31536000"}
+        )
+    except Exception as error:
+        app.logger.warning("Project image upload failed (%s)", type(error).__name__)
+        raise CoverStorageError("Image non envoyée. Vérifie le bucket Supabase et les droits du serveur.") from error
+    return reference
+
 
 # ── CONFIGURATION MAIL ──
 app.config['MAIL_SERVER'] = 'smtp.gmail.com'
@@ -211,13 +256,15 @@ def load_projets_json():
         return []
 
 # ── HELPER: Récupérer les projets depuis Supabase ──
-def get_projects():
+def get_projects(*, strict=False):
     try:
-        response = supabase.table('projects').select("*").order('created_at', desc=True).execute()
+        response = require_supabase().table('projects').select("*").order('created_at', desc=True).execute()
         projects = [Project(**p) for p in response.data]
         return projects
     except Exception as e:
-        print(f"⚠️ Erreur Supabase: {e}")
+        app.logger.warning("Project list unavailable (%s)", type(e).__name__)
+        if strict:
+            raise
         return []
 
 # ── ROUTES PUBLIQUES ──
@@ -254,6 +301,7 @@ def api_projects(categorie):
                 'live_url':    p.get('live_url', ''),
                 'trailer_url': p.get('trailer_url', ''),
                 'image_url':   p.get('image_url', ''),
+                'image_src':   project_image_src(p.get('image_url')),
                 'featured':    p.get('featured', False),
                 'category':    p.get('category', ''),
             })
@@ -380,135 +428,174 @@ def send_contact():
 
 # ── ROUTES ADMIN ──
 
+@app.context_processor
+def admin_template_helpers():
+    return {"admin_csrf_token": admin_csrf_token}
+
+
+def admin_csrf_token():
+    if "admin_csrf" not in session:
+        session["admin_csrf"] = secrets.token_urlsafe(32)
+    return session["admin_csrf"]
+
+
+@app.before_request
+def check_admin_csrf():
+    if request.method == "POST" and (request.path == "/admin" or request.path.startswith("/admin/")):
+        supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token", "")
+        expected = session.get("admin_csrf", "")
+        if not expected or not hmac.compare_digest(expected.encode(), supplied.encode()):
+            abort(400, description="Formulaire expiré. Recharge la page et réessaie.")
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
+@limiter.limit("8 per minute", methods=["POST"])
 def admin_login():
     if session.get("admin_logged_in"):
         return redirect(url_for("admin_dashboard"))
     if request.method == "POST":
         username = request.form.get("username", "")
         password = request.form.get("password", "")
-        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+        valid_user = hmac.compare_digest(username.encode(), ADMIN_USERNAME.encode())
+        valid_password = hmac.compare_digest(password.encode(), ADMIN_PASSWORD.encode())
+        if valid_user and valid_password:
+            session.clear()
             session["admin_logged_in"] = True
             flash("Connexion réussie !", "success")
             return redirect(url_for("admin_dashboard"))
         flash("Identifiants incorrects.", "error")
     return render_template("admin/login.html")
 
-@app.route("/admin/logout")
+
+@app.route("/admin/logout", methods=["POST"])
 def admin_logout():
-    session.pop("admin_logged_in", None)
+    session.clear()
     return redirect(url_for("admin_login"))
+
 
 @app.route("/admin")
 @login_required
 def admin_dashboard():
-    projects = get_projects()
-    return render_template("admin/dashboard.html", projects=projects)
+    try:
+        projects = get_projects(strict=True)
+    except Exception:
+        db_message = ("Impossible de lire la table projects. Vérifie le projet Supabase, la table et les droits."
+                      if supabase is not None else
+                      "Connexion Supabase non configurée. Vérifie l’URL et la clé serveur dans Vercel.")
+        return render_template("admin/dashboard.html", projects=[], db_message=db_message,
+                               image_bucket=PROJECT_IMAGES_BUCKET), 503
+    return render_template("admin/dashboard.html", projects=projects, db_message=None,
+                           image_bucket=PROJECT_IMAGES_BUCKET)
+
+
+def read_admin_project(pid):
+    rows = require_supabase().table("projects").select("*").eq("id", pid).limit(1).execute().data
+    return Project(**rows[0]) if rows else None
+
+
+class ProjectFormError(ValueError):
+    pass
+
+
+def admin_form_data():
+    data = {key: request.form.get(key, "").strip() for key in
+            ("title", "description", "tech_stack", "github_url", "live_url", "trailer_url", "category")}
+    if not data["title"] or not data["description"]:
+        raise ProjectFormError("Renseigne le titre et la description.")
+    if data["category"] not in {"art", "cybersec", "gamedev"}:
+        raise ProjectFormError("Choisis une catégorie : Art, Cyber ou Game Dev.")
+    for field in ("github_url", "live_url", "trailer_url"):
+        if data[field]:
+            try:
+                parsed = urlsplit(data[field])
+                valid = parsed.scheme in {"https", "http"} and parsed.hostname and not parsed.username and not parsed.password
+            except ValueError:
+                valid = False
+            if not valid:
+                raise ProjectFormError("Les liens doivent être des URL complètes en http ou https.")
+    data["featured"] = "featured" in request.form
+    return data
+
+
+def save_admin_project(project=None):
+    action = "Modifier" if project else "Ajouter"
+    if request.method == "GET":
+        return render_template("admin/project_form.html", project=project, action=action)
+    draft = Project(id=project.id if project else None, image_url=project.image_url if project else "",
+                    featured="featured" in request.form, **{k: request.form.get(k, "") for k in
+                    ("title", "description", "tech_stack", "github_url", "live_url", "trailer_url", "category")})
+    try:
+        data = admin_form_data()
+        client = require_supabase()
+        reference = upload_project_cover(request.files.get("image_file"))
+        if reference:
+            data["image_url"] = reference
+        elif not project:
+            data["image_url"] = ""
+        table = client.table("projects")
+        result = table.update(data).eq("id", project.id).execute() if project else table.insert({**data, 'created_at': datetime.utcnow().isoformat()}).execute()
+        if not result.data:
+            raise RuntimeError("Supabase did not confirm a written row")
+    except (ProjectFormError, CoverValidationError, CoverStorageError) as error:
+        flash(str(error), "error")
+        status = 503 if isinstance(error, CoverStorageError) else 400
+        return render_template("admin/project_form.html", project=draft, action=action), status
+    except Exception as error:
+        app.logger.warning("Project write unavailable (%s)", type(error).__name__)
+        flash("Enregistrement non confirmé par Supabase. Vérifie la liste avant de réessayer.", "error")
+        return render_template("admin/project_form.html", project=draft, action=action), 503
+    flash("Projet modifié." if project else "Projet ajouté.", "success")
+    if not project:
+        send_push_to_all(title="Nouveau projet sur Milliardo HUD !",
+                         body=f"{data['title']} vient d’être ajouté.")
+    return redirect(url_for("admin_dashboard"))
+
 
 @app.route("/admin/project/new", methods=["GET", "POST"])
 @login_required
 def admin_project_new():
-    if request.method == "POST":
-        file = request.files.get('image_file')
-        image_filename = handle_file_upload(file) or ""
+    return save_admin_project()
 
-        project_data = {
-            "title": request.form["title"],
-            "description": request.form["description"],
-            "tech_stack": request.form.get("tech_stack", ""),
-            "github_url": request.form.get("github_url", ""),
-            "live_url": request.form.get("live_url", ""),
-            "trailer_url": request.form.get("trailer_url", ""),
-            "image_url": image_filename,
-            "category": request.form.get("category", ""),
-            "featured": "featured" in request.form,
-            "created_at": datetime.utcnow().isoformat()
-        }
-        
-        try:
-            supabase.table('projects').insert(project_data).execute()
-            flash(f"Projet ajouté !", "success")
-            
-            # 🔔 Notif automatique
-            send_push_to_all(
-                title="🆕 Nouveau projet sur Milliardo HUD !",
-                body=f"{project_data['title']} vient d'être ajouté. Viens voir !"
-            )
-            
-            return redirect(url_for("admin_dashboard"))
-        except Exception as e:
-            flash(f"Erreur: {str(e)}", "error")
-    
-    return render_template("admin/project_form.html", project=None, action="Ajouter")
 
 @app.route("/admin/project/<int:pid>/edit", methods=["GET", "POST"])
 @login_required
 def admin_project_edit(pid):
     try:
-        response = supabase.table('projects').select("*").eq('id', pid).execute()
-        if not response.data:
-            abort(404)
-        project = Project(**response.data[0])
-    except Exception as e:
-        print(f"⚠️ Erreur Supabase: {e}")
+        project = read_admin_project(pid)
+    except Exception:
+        abort(503, description="Impossible de lire ce projet dans Supabase.")
+    if project is None:
         abort(404)
+    return save_admin_project(project)
 
-    if request.method == "POST":
-        project_data = {
-            "title": request.form["title"],
-            "description": request.form["description"],
-            "tech_stack": request.form.get("tech_stack", ""),
-            "github_url": request.form.get("github_url", ""),
-            "live_url": request.form.get("live_url", ""),
-            "trailer_url": request.form.get("trailer_url", ""),
-            "category": request.form.get("category", ""),
-            "featured": "featured" in request.form,
-        }
-
-        file = request.files.get('image_file')
-        uploaded_filename = handle_file_upload(file, project.image_url)
-        if uploaded_filename:
-            project_data["image_url"] = uploaded_filename
-
-        try:
-            supabase.table('projects').update(project_data).eq('id', pid).execute()
-            flash(f"Projet modifié.", "success")
-            return redirect(url_for("admin_dashboard"))
-        except Exception as e:
-            flash(f"Erreur: {str(e)}", "error")
-
-    return render_template("admin/project_form.html", project=project, action="Modifier")
 
 @app.route("/admin/project/<int:pid>/delete", methods=["POST"])
 @login_required
 def admin_project_delete(pid):
     try:
-        response = supabase.table('projects').select("*").eq('id', pid).execute()
-        if response.data:
-            project = Project(**response.data[0])
-            if project.image_url:
-                img_path = os.path.join(app.config['UPLOAD_FOLDER'], project.image_url)
-                if os.path.exists(img_path):
-                    os.remove(img_path)
-            
-            supabase.table('projects').delete().eq('id', pid).execute()
-            flash(f"Projet supprimé.", "info")
-    except Exception as e:
-        flash(f"Erreur: {str(e)}", "error")
-    
+        result = require_supabase().table("projects").delete().eq("id", pid).execute()
+        if not result.data:
+            raise RuntimeError("Supabase did not confirm deletion")
+        flash("Projet supprimé.", "success")
+    except Exception:
+        flash("Suppression non confirmée par Supabase.", "error")
     return redirect(url_for("admin_dashboard"))
+
 
 @app.route("/admin/project/<int:pid>/toggle-featured", methods=["POST"])
 @login_required
 def admin_toggle_featured(pid):
     try:
-        response = supabase.table('projects').select("*").eq('id', pid).execute()
-        if response.data:
-            project = Project(**response.data[0])
-            supabase.table('projects').update({"featured": not project.featured}).eq('id', pid).execute()
-    except Exception as e:
-        flash(f"Erreur: {str(e)}", "error")
-    
+        project = read_admin_project(pid)
+        if project is None:
+            flash("Projet introuvable.", "error")
+        else:
+            result = require_supabase().table("projects").update(
+                {"featured": not project.featured}).eq("id", pid).execute()
+            if not result.data:
+                raise RuntimeError("Supabase did not confirm update")
+    except Exception:
+        flash("Changement de statut non confirmé par Supabase.", "error")
     return redirect(url_for("admin_dashboard"))
 
 # ── NOTIFICATIONS PUSH ──

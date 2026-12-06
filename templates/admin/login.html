@@ -128,9 +128,10 @@
         class="login-avatar"
       />
       <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}" />
         <div class="login-fields">
-          <input type="text" name="username" placeholder="Admin name" />
-          <input type="password" name="password" placeholder="Password" required />
+          <input type="text" name="username" placeholder="Nom d’utilisateur" autocomplete="username" required />
+          <input type="password" name="password" placeholder="Mot de passe" autocomplete="current-password" required />
         </div>
         <button type="submit" class="login-btn">Entrer</button>
       </form>

@@ -240,7 +240,7 @@
                 tags:        p.tech_stack,
                 github_url:  p.github_url,
                 live_url:    p.live_url,
-                image_url:   p.image_url,
+                image_src:   p.image_src,
             })) : [
               { titre: "Script Contrôle Réseau",   description: "Scripting Python offensif", tags: "Python, Scapy" },
               { titre: "Transcription Visuelle",    description: "OCR / Image-to-Text",       tags: "Python, CV" },
@@ -267,8 +267,8 @@
                         display: flex; flex-direction: column;
                     `;
 
-                    const imgHtml = p.image_url
-                        ? `<img src="/static/uploads/${p.image_url}" style="width:100%;height:150px;object-fit:cover;flex-shrink:0;" />`
+                    const imgHtml = typeof p.image_src === 'string' && /^\/(?:media\/projets|static\/uploads)\/[A-Za-z0-9_.-]+$/.test(p.image_src)
+                        ? `<img src="${p.image_src}" style="width:100%;height:150px;object-fit:cover;flex-shrink:0;" />`
                         : `<div style="width:100%;height:150px;background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                                <span style="font-size:12px;color:rgba(255,255,255,0.2);font-family:'Courier New',monospace;letter-spacing:3px;font-weight:bold;">[ VIEW_IMG ]</span>
                            </div>`;
